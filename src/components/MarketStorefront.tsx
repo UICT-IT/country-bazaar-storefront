@@ -3,7 +3,6 @@
 import React, { useState, useMemo } from "react";
 import SiteFooter from "./SiteFooter";
 import {
-  Search,
   ShoppingBasket,
   Plus,
   Minus,
@@ -11,8 +10,6 @@ import {
   CheckCircle2,
   FileDown,
   Truck,
-  Sparkles,
-  Store,
   Phone,
   MapPin,
   AlertCircle,
@@ -22,10 +19,11 @@ import CategoryProductRows from "./CategoryProductRows";
 import type { OdooProduct } from "@/lib/odoo";
 import SiteHeader from "./SiteHeader";
 import CategoryPageView from "./CategoryPageView";
+import CategoryBubbleStrip from "./CategoryBubbleStrip";
+
 interface CartItem extends OdooProduct {
   quantity: number;
 }
-import CategoryBubbleStrip from "./CategoryBubbleStrip";
 
 export default function MarketStorefront({
   initialProducts,
@@ -59,28 +57,15 @@ export default function MarketStorefront({
     return ["All", ...unique];
   }, [initialProducts]);
 
-  const filteredProducts = useMemo(() => {
-    return initialProducts.filter((p) => {
-      const matchesCat =
-        selectedCategory === "All" || p.category === selectedCategory;
-      const q = search.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        (p.barcode && p.barcode.toLowerCase().includes(q));
-      return matchesCat && matchesSearch;
-    });
-  }, [initialProducts, selectedCategory, search]);
-
   const cartItems: CartItem[] = useMemo(() => {
     return Object.entries(cart)
       .filter(([, qty]) => qty > 0)
       .map(([id, quantity]) => {
-        const product = initialProducts.find((p) => p.id === Number(id))!;
+        const product = initialProducts.find((p) => p.id === Number(id));
+        if (!product) return null;
         return { ...product, quantity };
       })
-      .filter(Boolean);
+      .filter((item): item is CartItem => item !== null);
   }, [cart, initialProducts]);
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -138,6 +123,8 @@ export default function MarketStorefront({
     link.click();
   };
 
+  const isCategoryPage = selectedCategory !== "All";
+
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
       {/* Top Promo Strip */}
@@ -171,10 +158,12 @@ export default function MarketStorefront({
         onSelectCategory={setSelectedCategory}
       />
 
-      <HeroCarousel
-        categories={categories}
-        onSelectCategory={setSelectedCategory}
-      />
+      {!isCategoryPage && (
+        <HeroCarousel
+          categories={categories}
+          onSelectCategory={setSelectedCategory}
+        />
+      )}
 
       {/* Fallback Notice if Odoo isn't connected yet */}
       {dataSource === "fallback" && dataWarning && (
@@ -186,8 +175,19 @@ export default function MarketStorefront({
         </div>
       )}
 
-      {/* Product Grid */}
-      {selectedCategory === "All" ? (
+      {/* Dual View: All Categories Rows vs Sidebar Category Page */}
+      {isCategoryPage ? (
+        <CategoryPageView
+          products={initialProducts}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          cart={cart}
+          onUpdateQty={updateQty}
+        />
+      ) : (
         <CategoryProductRows
           products={initialProducts}
           categories={categories}
@@ -199,17 +199,6 @@ export default function MarketStorefront({
           onUpdateQty={updateQty}
           dataSource={dataSource}
           dataWarning={dataWarning}
-        />
-      ) : (
-        <CategoryPageView
-          products={initialProducts}
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          search={search}
-          onClearSearch={() => setSearch("")}
-          cart={cart}
-          onUpdateQty={updateQty}
         />
       )}
 
@@ -248,7 +237,7 @@ export default function MarketStorefront({
                       <p className="font-semibold text-sm text-stone-900">
                         {item.name}
                       </p>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-stone-500 tabular-nums">
                         R {item.price.toFixed(2)} / {item.unit}
                       </p>
                     </div>
@@ -259,7 +248,7 @@ export default function MarketStorefront({
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="w-6 text-center text-sm font-bold">
+                      <span className="w-6 text-center text-sm font-bold tabular-nums">
                         {item.quantity}
                       </span>
                       <button
@@ -269,7 +258,7 @@ export default function MarketStorefront({
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="w-20 text-right font-bold text-sm text-emerald-950">
+                    <div className="w-20 text-right font-bold text-sm text-emerald-950 tabular-nums">
                       R {(item.price * item.quantity).toFixed(2)}
                     </div>
                   </div>
@@ -281,7 +270,7 @@ export default function MarketStorefront({
               <div className="p-4 border-t border-stone-200 bg-stone-50 space-y-3">
                 <div className="flex items-center justify-between text-base font-extrabold">
                   <span>Estimated Total</span>
-                  <span className="text-emerald-950 text-xl">
+                  <span className="text-emerald-950 text-xl tabular-nums">
                     R {totalAmount.toFixed(2)}
                   </span>
                 </div>
@@ -436,7 +425,7 @@ export default function MarketStorefront({
                   <span className="text-sm font-semibold text-emerald-950">
                     Order Total ({totalCount} items)
                   </span>
-                  <span className="text-lg font-extrabold text-emerald-950">
+                  <span className="text-lg font-extrabold text-emerald-950 tabular-nums">
                     R {totalAmount.toFixed(2)}
                   </span>
                 </div>
@@ -453,6 +442,7 @@ export default function MarketStorefront({
           </div>
         </div>
       )}
+
       <SiteFooter
         onOpenCart={() => setIsCartOpen(true)}
         onOpenCheckout={() => {

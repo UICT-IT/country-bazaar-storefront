@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronRight,
   Plus,
@@ -9,8 +9,9 @@ import {
   X,
   ArrowUpDown,
   Check,
-} from 'lucide-react';
-import type { OdooProduct } from '@/lib/odoo';
+  Search,
+} from "lucide-react";
+import type { OdooProduct } from "@/lib/odoo";
 
 interface CategoryPageViewProps {
   products: OdooProduct[];
@@ -23,7 +24,7 @@ interface CategoryPageViewProps {
   onUpdateQty: (id: number, delta: number) => void;
 }
 
-type SortOption = 'featured' | 'price_asc' | 'price_desc' | 'name_asc';
+type SortOption = "featured" | "price_asc" | "price_desc" | "name_asc";
 
 export default function CategoryPageView({
   products,
@@ -36,88 +37,119 @@ export default function CategoryPageView({
   onUpdateQty,
 }: CategoryPageViewProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [expandedCat, setExpandedCat] = useState<string>(selectedCategory);
+  const [activeSubFocus, setActiveSubFocus] = useState<string>("");
 
   const sidebarCategories = useMemo(
-    () => categories.filter((c) => c.toLowerCase() !== 'all'),
-    [categories]
+    () => categories.filter((c) => c.toLowerCase() !== "all"),
+    [categories],
   );
 
-  // Sync accordion when category changes from top bubble strip
-  React.useEffect(() => {
+  // Üstten kategori değişince solda o kategori açık/seçili olsun ve alt odak sıfırlansın
+  useEffect(() => {
     setExpandedCat(selectedCategory);
+    setActiveSubFocus("");
+    const section = document.getElementById("products-grid");
+    if (section) {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }, [selectedCategory]);
 
   const normalizedSearch = search.trim().toLowerCase();
+  const normalizedFocus = activeSubFocus.trim().toLowerCase();
 
-  const categoryProducts = useMemo(() => {
-    return products.filter((p) => {
-      const matchCat =
-        p.category.toLowerCase() === selectedCategory.toLowerCase();
+  const categoryBaseProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => p.category.toLowerCase() === selectedCategory.toLowerCase(),
+      ),
+    [products, selectedCategory],
+  );
+
+  const filteredProducts = useMemo(() => {
+    return categoryBaseProducts.filter((p) => {
       const matchSearch =
         !normalizedSearch ||
         p.name.toLowerCase().includes(normalizedSearch) ||
         p.category.toLowerCase().includes(normalizedSearch) ||
         (p.barcode && p.barcode.toLowerCase().includes(normalizedSearch));
+      const matchFocus =
+        !normalizedFocus || p.name.toLowerCase().includes(normalizedFocus);
       const matchStock = !inStockOnly || p.inStock;
-      return matchCat && matchSearch && matchStock;
+      return matchSearch && matchFocus && matchStock;
     });
-  }, [products, selectedCategory, normalizedSearch, inStockOnly]);
+  }, [categoryBaseProducts, normalizedSearch, normalizedFocus, inStockOnly]);
 
   const sortedProducts = useMemo(() => {
-    const list = [...categoryProducts];
-    if (sortBy === 'price_asc') {
-      return list.sort((a, b) => a.price - b.price);
-    }
-    if (sortBy === 'price_desc') {
-      return list.sort((a, b) => b.price - a.price);
-    }
-    if (sortBy === 'name_asc') {
+    const list = [...filteredProducts];
+    if (sortBy === "price_asc") return list.sort((a, b) => a.price - b.price);
+    if (sortBy === "price_desc") return list.sort((a, b) => b.price - a.price);
+    if (sortBy === "name_asc")
       return list.sort((a, b) => a.name.localeCompare(b.name));
-    }
     return list;
-  }, [categoryProducts, sortBy]);
+  }, [filteredProducts, sortBy]);
 
-  // Top 4 featured items for the selected category
-  const bestSellers = useMemo(() => sortedProducts.slice(0, 4), [sortedProducts]);
+  const featuredProducts = useMemo(
+    () => sortedProducts.slice(0, 4),
+    [sortedProducts],
+  );
 
-  const handleClearFilters = () => {
+  const handleClearAll = () => {
     setInStockOnly(false);
-    setSortBy('featured');
+    setSortBy("featured");
+    setActiveSubFocus("");
     onClearSearch();
   };
 
   return (
     <section
       id="products-grid"
-      className="max-w-7xl mx-auto px-4 py-6 space-y-6"
+      className="max-w-7xl mx-auto px-4 py-6 space-y-6 scroll-mt-24"
     >
-      {/* Breadcrumb & Category Title */}
+      {/* Breadcrumb & Başlık */}
       <div className="space-y-1.5">
         <nav className="flex items-center gap-1.5 text-xs text-stone-500">
           <button
             type="button"
-            onClick={() => onSelectCategory('All')}
+            onClick={() => onSelectCategory("All")}
             className="hover:text-amber-600 font-medium transition cursor-pointer"
           >
             Home
           </button>
           <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-          <span className="text-stone-900 font-semibold">{selectedCategory}</span>
+          <button
+            type="button"
+            onClick={() => setActiveSubFocus("")}
+            className={`transition cursor-pointer ${
+              activeSubFocus
+                ? "hover:text-amber-600 font-medium"
+                : "text-stone-900 font-semibold"
+            }`}
+          >
+            {selectedCategory}
+          </button>
+          {activeSubFocus && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+              <span className="text-stone-900 font-semibold">
+                {activeSubFocus}
+              </span>
+            </>
+          )}
         </nav>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-          {selectedCategory}
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-emerald-950 tracking-tight">
+          {activeSubFocus ? `${selectedCategory} — ${activeSubFocus}` : selectedCategory}
         </h1>
         <span className="block w-10 h-1 bg-amber-500 rounded-full" />
       </div>
 
-      {/* Main 2-Column Layout: Left Sidebar + Right Product Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
-        {/* LEFT SIDEBAR: Filters & Categories Accordion */}
+      {/* Sol Sidebar + Sağ Ürün Alanı */}
+      <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-6 items-start">
+        {/* SOL PANEL */}
         <aside className="space-y-5 lg:sticky lg:top-24">
-          {/* Active Filters Card */}
+          {/* Aktif Filtreler */}
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-3 shadow-2xs">
             <h2 className="text-sm font-bold text-amber-600">Filters</h2>
 
@@ -126,50 +158,63 @@ export default function CategoryPageView({
                 <button
                   type="button"
                   onClick={() => setInStockOnly(false)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 cursor-pointer"
                 >
                   <span>In Stock</span>
                   <X className="w-3 h-3" />
                 </button>
               )}
-              {search.trim() !== '' && (
+              {activeSubFocus && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSubFocus("")}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-xs font-medium text-amber-900 cursor-pointer"
+                >
+                  <span className="truncate max-w-[150px]">{activeSubFocus}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+              {search.trim() !== "" && (
                 <button
                   type="button"
                   onClick={onClearSearch}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 cursor-pointer"
                 >
                   <span className="truncate max-w-[140px]">Search: {search}</span>
                   <X className="w-3 h-3" />
                 </button>
               )}
-              {!inStockOnly && search.trim() === '' && (
+              {!inStockOnly && !activeSubFocus && search.trim() === "" && (
                 <span className="text-xs text-stone-400">
-                  No extra filters applied
+                  Showing all items in category
                 </span>
               )}
             </div>
 
-            {(inStockOnly || search.trim() !== '' || sortBy !== 'featured') && (
+            {(inStockOnly ||
+              activeSubFocus ||
+              search.trim() !== "" ||
+              sortBy !== "featured") && (
               <button
                 type="button"
-                onClick={handleClearFilters}
-                className="w-full py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition cursor-pointer"
+                onClick={handleClearAll}
+                className="w-full py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition cursor-pointer"
               >
                 Clear All
               </button>
             )}
           </div>
 
-          {/* Categories & Quick Product Preview Accordion */}
+          {/* Kategoriler & Seçili Kategori Altındaki Ürünler */}
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-3 shadow-2xs">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-amber-600">Categories</h2>
               <button
                 type="button"
-                onClick={() => onSelectCategory('All')}
+                onClick={() => onSelectCategory("All")}
                 className="text-[11px] font-semibold text-stone-500 hover:text-amber-600 transition cursor-pointer"
               >
-                View All
+                All Categories
               </button>
             </div>
 
@@ -180,7 +225,7 @@ export default function CategoryPageView({
                 const isExpanded =
                   expandedCat.toLowerCase() === cat.toLowerCase();
                 const catItems = products.filter(
-                  (p) => p.category.toLowerCase() === cat.toLowerCase()
+                  (p) => p.category.toLowerCase() === cat.toLowerCase(),
                 );
 
                 return (
@@ -188,8 +233,8 @@ export default function CategoryPageView({
                     <div
                       className={`flex items-center justify-between rounded-lg px-2.5 py-2 transition ${
                         isSelected
-                          ? 'bg-emerald-950/5 text-emerald-950'
-                          : 'hover:bg-stone-50 text-stone-700'
+                          ? "bg-amber-500/15 text-emerald-950 ring-1 ring-amber-400/60"
+                          : "hover:bg-stone-50 text-stone-700"
                       }`}
                     >
                       <button
@@ -197,9 +242,10 @@ export default function CategoryPageView({
                         onClick={() => {
                           onSelectCategory(cat);
                           setExpandedCat(cat);
+                          setActiveSubFocus("");
                         }}
                         className={`text-left text-xs flex-1 truncate cursor-pointer ${
-                          isSelected ? 'font-bold' : 'font-semibold'
+                          isSelected ? "font-extrabold" : "font-semibold"
                         }`}
                       >
                         {cat}
@@ -207,11 +253,11 @@ export default function CategoryPageView({
 
                       <button
                         type="button"
-                        aria-label={isExpanded ? 'Collapse category' : 'Expand category'}
+                        aria-label={isExpanded ? "Collapse" : "Expand"}
                         onClick={() =>
-                          setExpandedCat(isExpanded ? '' : cat)
+                          setExpandedCat(isExpanded ? "" : cat)
                         }
-                        className="w-6 h-6 rounded-md hover:bg-stone-200/70 flex items-center justify-center text-stone-500 cursor-pointer shrink-0"
+                        className="w-6 h-6 rounded-md hover:bg-stone-200/70 flex items-center justify-center text-stone-600 cursor-pointer shrink-0"
                       >
                         {isExpanded ? (
                           <Minus className="w-3.5 h-3.5" />
@@ -221,32 +267,39 @@ export default function CategoryPageView({
                       </button>
                     </div>
 
-                    {/* Expanded Product Names Under This Category */}
                     {isExpanded && catItems.length > 0 && (
-                      <ul className="mt-1.5 ml-3 pl-2.5 border-l border-amber-300/70 space-y-1 max-h-56 overflow-y-auto pr-1">
-                        {catItems.slice(0, 10).map((item) => (
-                          <li key={item.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectCategory(cat);
-                                const el = document.getElementById(
-                                  `product-card-${item.id}`
-                                );
-                                el?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'center',
-                                });
-                              }}
-                              className="w-full text-left text-[11px] text-stone-500 hover:text-amber-700 py-0.5 truncate transition cursor-pointer"
-                            >
-                              {item.name}
-                            </button>
-                          </li>
-                        ))}
-                        {catItems.length > 10 && (
-                          <li className="text-[10px] font-semibold text-stone-400 pt-0.5">
-                            +{catItems.length - 10} more items
+                      <ul className="mt-1.5 ml-2.5 pl-2.5 border-l-2 border-amber-400/80 space-y-1 max-h-60 overflow-y-auto pr-1">
+                        {catItems.slice(0, 14).map((item) => {
+                          const isFocused =
+                            isSelected &&
+                            activeSubFocus.toLowerCase() ===
+                              item.name.toLowerCase();
+                          return (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isSelected) {
+                                    onSelectCategory(cat);
+                                  }
+                                  setActiveSubFocus(
+                                    isFocused ? "" : item.name,
+                                  );
+                                }}
+                                className={`w-full text-left text-[11px] py-1 px-1.5 rounded truncate transition cursor-pointer ${
+                                  isFocused
+                                    ? "bg-emerald-950 text-amber-300 font-bold"
+                                    : "text-stone-600 hover:bg-amber-50 hover:text-stone-950"
+                                }`}
+                              >
+                                {item.name}
+                              </button>
+                            </li>
+                          );
+                        })}
+                        {catItems.length > 14 && (
+                          <li className="text-[10px] font-semibold text-stone-400 pt-0.5 pl-1.5">
+                            +{catItems.length - 14} more in {cat}
                           </li>
                         )}
                       </ul>
@@ -258,21 +311,21 @@ export default function CategoryPageView({
           </div>
         </aside>
 
-        {/* RIGHT MAIN AREA: Best Sellers + Sort Bar + 4-Col Product Grid */}
+        {/* SAĞ PANEL */}
         <div className="space-y-6 min-w-0">
-          {/* Best Sellers / Featured Strip */}
-          {bestSellers.length > 0 && (
+          {/* Öne Çıkanlar */}
+          {featuredProducts.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-center text-lg sm:text-xl font-extrabold text-emerald-950 tracking-tight">
                 Featured in {selectedCategory}
               </h2>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                {bestSellers.map((product) => {
+                {featuredProducts.map((product) => {
                   const qtyInCart = cart[product.id] || 0;
                   return (
                     <div
-                      key={`featured-${product.id}`}
+                      key={`top-${product.id}`}
                       className="bg-white rounded-2xl border border-stone-200/90 hover:border-amber-500 p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
                     >
                       <div>
@@ -309,7 +362,9 @@ export default function CategoryPageView({
                             >
                               <Minus className="w-3 h-3" />
                             </button>
-                            <span className="text-xs font-extrabold">{qtyInCart}</span>
+                            <span className="text-xs font-extrabold tabular-nums">
+                              {qtyInCart}
+                            </span>
                             <button
                               type="button"
                               onClick={() => onUpdateQty(product.id, 1)}
@@ -335,7 +390,7 @@ export default function CategoryPageView({
             </div>
           )}
 
-          {/* Filter & Sort Toolbar */}
+          {/* Stok & Sıralama Çubuğu */}
           <div className="bg-white rounded-xl border border-stone-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-4">
               <button
@@ -346,18 +401,17 @@ export default function CategoryPageView({
                 <span
                   className={`w-4 h-4 rounded flex items-center justify-center border transition ${
                     inStockOnly
-                      ? 'bg-amber-500 border-amber-500 text-stone-950'
-                      : 'border-stone-300 bg-white'
+                      ? "bg-amber-500 border-amber-500 text-stone-950"
+                      : "border-stone-300 bg-white"
                   }`}
                 >
                   {inStockOnly && <Check className="w-3 h-3 stroke-[3]" />}
                 </span>
-                <span>In Stock Only</span>
+                <span>In Stock</span>
               </button>
 
-              <span className="text-xs text-stone-400">
-                {sortedProducts.length}{' '}
-                {sortedProducts.length === 1 ? 'item' : 'items'}
+              <span className="text-xs text-stone-500 tabular-nums">
+                {sortedProducts.length} items
               </span>
             </div>
 
@@ -376,14 +430,13 @@ export default function CategoryPageView({
             </div>
           </div>
 
-          {/* All Products Grid for Selected Category */}
+          {/* Ürün Grid'i */}
           {sortedProducts.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {sortedProducts.map((product) => {
                 const qtyInCart = cart[product.id] || 0;
                 return (
                   <div
-                    id={`product-card-${product.id}`}
                     key={product.id}
                     className="bg-white rounded-2xl border border-stone-200/90 hover:border-amber-500 p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
                   >
@@ -397,8 +450,8 @@ export default function CategoryPageView({
                           />
                         ) : (
                           <div className="flex flex-col items-center justify-center text-stone-400 gap-1">
-                            <ShoppingBasket className="w-7 h-7 stroke-[1.6]" />
-                            <span className="text-[11px] font-bold uppercase tracking-wider">
+                            <Search className="w-6 h-6 stroke-[1.6]" />
+                            <span className="text-[11px] font-bold uppercase">
                               {product.name.slice(0, 2)}
                             </span>
                           </div>
@@ -427,7 +480,9 @@ export default function CategoryPageView({
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="text-xs font-extrabold">{qtyInCart}</span>
+                          <span className="text-xs font-extrabold tabular-nums">
+                            {qtyInCart}
+                          </span>
                           <button
                             type="button"
                             onClick={() => onUpdateQty(product.id, 1)}
@@ -458,7 +513,7 @@ export default function CategoryPageView({
               </p>
               <button
                 type="button"
-                onClick={handleClearFilters}
+                onClick={handleClearAll}
                 className="bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
               >
                 Reset Filters
