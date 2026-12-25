@@ -21,6 +21,7 @@ import HeroCarousel from "./HeroCarousel";
 import CategoryProductRows from "./CategoryProductRows";
 import type { OdooProduct } from "@/lib/odoo";
 import SiteHeader from "./SiteHeader";
+import CategoryPageView from "./CategoryPageView";
 interface CartItem extends OdooProduct {
   quantity: number;
 }
@@ -186,18 +187,31 @@ export default function MarketStorefront({
       )}
 
       {/* Product Grid */}
-      <CategoryProductRows
-        products={initialProducts}
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        search={search}
-        onClearSearch={() => setSearch("")}
-        cart={cart}
-        onUpdateQty={updateQty}
-        dataSource={dataSource}
-        dataWarning={dataWarning}
-      />
+      {selectedCategory === "All" ? (
+        <CategoryProductRows
+          products={initialProducts}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          cart={cart}
+          onUpdateQty={updateQty}
+          dataSource={dataSource}
+          dataWarning={dataWarning}
+        />
+      ) : (
+        <CategoryPageView
+          products={initialProducts}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          cart={cart}
+          onUpdateQty={updateQty}
+        />
+      )}
 
       {/* Slide-over Basket Drawer */}
       {isCartOpen && (
