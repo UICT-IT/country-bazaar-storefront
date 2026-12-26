@@ -1,19 +1,16 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import SiteFooter from "./SiteFooter";
 import {
   ShoppingBasket,
   Plus,
   Minus,
   X,
-  CheckCircle2,
-  FileDown,
   Truck,
-  Phone,
-  MapPin,
   AlertCircle,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import HeroCarousel from "./HeroCarousel";
 import CategoryProductRows from "./CategoryProductRows";
 import type { OdooProduct } from "@/lib/odoo";
@@ -25,6 +22,9 @@ interface CartItem extends OdooProduct {
   quantity: number;
 }
 
+const CART_STORAGE_KEY = "cb_cart_items";
+const CART_DETAILS_KEY = "cb_cart_details";
+
 export default function MarketStorefront({
   initialProducts,
   dataSource = "odoo",
@@ -34,23 +34,38 @@ export default function MarketStorefront({
   dataSource?: "odoo" | "fallback";
   dataWarning?: string;
 }) {
+  const router = useRouter();
+
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [cart, setCart] = useState<Record<number, number>>({});
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [address, setAddress] = useState("");
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [orderResult, setOrderResult] = useState<{
-    orderNumber: string;
-    pdfBase64: string;
-    emailSent: boolean;
-  } | null>(null);
+  // 1. İlk yüklemede sepeti localStorage'dan oku
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const clean: Record<number, number> = {};
+          for (const [key, qty] of Object.entries(parsed)) {
+            const id = Number(key);
+            const numQty = Number(qty);
+            if (Number.isFinite(id) && numQty > 0) {
+              clean[id] = numQty;
+            }
+          }
+          setCart(clean);
+        }
+      }
+    } catch {
+      setCart({});
+    } finally {
+      setCartHydrated(true);
+    }
+  }, []);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(initialProducts.map((p) => p.category)));
@@ -67,6 +82,24 @@ export default function MarketStorefront({
       })
       .filter((item): item is CartItem => item !== null);
   }, [cart, initialProducts]);
+
+  // 2. Hydration bittikten sonra cart ve detayları localStorage'a yaz
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      const minimalDetails = cartItems.map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        unit: item.unit,
+      }));
+      localStorage.setItem(CART_DETAILS_KEY, JSON.stringify(minimalDetails));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [cart, cartItems, cartHydrated]);
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = cartItems.reduce(
@@ -86,41 +119,22 @@ export default function MarketStorefront({
     });
   };
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
+  const goToCheckout = () => {
     try {
-      const res = await fetch("/api/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer: { fullName, phone, email, address, notes },
-          items: cartItems,
-          total: totalAmount,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Order failed");
-
-      setOrderResult({
-        orderNumber: data.orderNumber,
-        pdfBase64: data.pdfBase64,
-        emailSent: Boolean(data.emailSent),
-      });
-      setCart({});
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setSubmitting(false);
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      const minimalDetails = cartItems.map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        unit: item.unit,
+      }));
+      localStorage.setItem(CART_DETAILS_KEY, JSON.stringify(minimalDetails));
+    } catch {
+      // ignore
     }
-  };
-
-  const downloadPdf = () => {
-    if (!orderResult) return;
-    const link = document.createElement("a");
-    link.href = `data:application/pdf;base64,${orderResult.pdfBase64}`;
-    link.download = `CountryBazaar-Order-${orderResult.orderNumber}.pdf`;
-    link.click();
+    setIsCartOpen(false);
+    router.push("/checkout");
   };
 
   const isCategoryPage = selectedCategory !== "All";
@@ -146,10 +160,7 @@ export default function MarketStorefront({
         totalCount={totalCount}
         totalAmount={totalAmount}
         onOpenCart={() => setIsCartOpen(true)}
-        onOpenCheckout={() => {
-          setOrderResult(null);
-          setIsCheckoutOpen(true);
-        }}
+        onOpenCheckout={goToCheckout}
       />
 
       <CategoryBubbleStrip
@@ -275,11 +286,7 @@ export default function MarketStorefront({
                   </span>
                 </div>
                 <button
-                  onClick={() => {
-                    setIsCartOpen(false);
-                    setOrderResult(null);
-                    setIsCheckoutOpen(true);
-                  }}
+                  onClick={goToCheckout}
                   className="w-full py-3.5 bg-red-700 hover:bg-red-800 text-white font-bold rounded-xl shadow-md transition cursor-pointer"
                 >
                   Continue to Order Summary
@@ -290,165 +297,9 @@ export default function MarketStorefront({
         </div>
       )}
 
-      {/* Checkout / Order Submission Modal */}
-      {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setIsCheckoutOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-stone-100 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {orderResult ? (
-              <div className="text-center py-6 space-y-4">
-                <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" />
-                <h3 className="text-2xl font-extrabold text-stone-900">
-                  Order Slip Ready!
-                </h3>
-                <p className="text-sm text-stone-600">
-                  Order{" "}
-                  <span className="font-bold text-emerald-950">
-                    #{orderResult.orderNumber}
-                  </span>{" "}
-                  has been recorded and its PDF summary is ready to download.
-                  {orderResult.emailSent
-                    ? " Email notification was also sent."
-                    : ""}
-                </p>
-                <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
-                  <button
-                    onClick={downloadPdf}
-                    className="inline-flex items-center justify-center gap-2 bg-red-700 hover:bg-red-800 text-white font-bold px-5 py-3 rounded-xl transition cursor-pointer"
-                  >
-                    <FileDown className="w-5 h-5" /> Download Order PDF
-                  </button>
-                  <button
-                    onClick={() => setIsCheckoutOpen(false)}
-                    className="px-5 py-3 rounded-xl border border-stone-300 font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
-                  >
-                    Back to Market
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handlePlaceOrder} className="space-y-4">
-                <div>
-                  <h3 className="text-xl font-extrabold text-emerald-950">
-                    Submit Order Request
-                  </h3>
-                  <p className="text-xs text-stone-500 mt-1">
-                    No online payment required. Generates a printable PDF order
-                    slip immediately.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Full Name *
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. John Doe"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-emerald-700 focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">
-                        Phone / WhatsApp *
-                      </label>
-                      <div className="relative">
-                        <Phone className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
-                        <input
-                          required
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+27 82 000 0000"
-                          className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-emerald-700 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">
-                        Email (Optional)
-                      </label>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-emerald-700 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Delivery Address *
-                    </label>
-                    <div className="relative">
-                      <MapPin className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
-                      <input
-                        required
-                        type="text"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Street address, suburb, Midrand"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-emerald-700 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Order Notes (Optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Gate code, preferred delivery window..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-emerald-700 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-emerald-950">
-                    Order Total ({totalCount} items)
-                  </span>
-                  <span className="text-lg font-extrabold text-emerald-950 tabular-nums">
-                    R {totalAmount.toFixed(2)}
-                  </span>
-                </div>
-
-                <button
-                  disabled={submitting}
-                  type="submit"
-                  className="w-full py-3.5 bg-emerald-900 hover:bg-emerald-950 disabled:opacity-50 text-white font-bold rounded-xl shadow-md transition cursor-pointer"
-                >
-                  {submitting ? "Generating PDF Slip..." : "Generate Order PDF"}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
       <SiteFooter
         onOpenCart={() => setIsCartOpen(true)}
-        onOpenCheckout={() => {
-          setOrderResult(null);
-          setIsCheckoutOpen(true);
-        }}
+        onOpenCheckout={goToCheckout}
         onResetFilters={() => {
           setSelectedCategory("All");
           setSearch("");
