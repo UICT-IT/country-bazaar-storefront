@@ -2,16 +2,22 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 
 const IKHOKHA_ENDPOINT = "https://api.ikhokha.com/public-api/v1/api/payment";
+const DEFAULT_APP_URL = "https://country-bazaar-storefront.vercel.app";
+
+function jsStringEscape(str: string): string {
+  return str.replace(/([\\/'"])/g, "\\$1");
+}
 
 function signPayload(
   endpointUrl: string,
   rawBody: string,
   secret: string,
+  useJsEscape = false,
 ): string {
   const parsed = new URL(endpointUrl);
-  // Query parametresi varsa dahil et, yoksa pathname + rawBody
   const basePath = `${parsed.pathname}${parsed.search || ""}`;
-  const payloadToSign = `${basePath}${rawBody}`;
+  const bodyForSign = useJsEscape ? jsStringEscape(rawBody) : rawBody;
+  const payloadToSign = `${basePath}${bodyForSign}`;
   return crypto
     .createHmac("sha256", secret)
     .update(payloadToSign)
@@ -20,9 +26,9 @@ function signPayload(
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed) return "http://localhost:3000";
+  if (!trimmed) return DEFAULT_APP_URL;
   if (!/^https?:\/\//i.test(trimmed)) {
-    return `http://${trimmed}`;
+    return `https://${trimmed}`;
   }
   return trimmed;
 }
@@ -42,7 +48,7 @@ export async function POST(req: Request) {
     const appId = process.env.IKHOKHA_APP_ID?.trim();
     const appSecret = process.env.IKHOKHA_APP_SECRET?.trim();
     const entityId = process.env.IKHOKHA_ENTITY_ID?.trim() || appId;
-    const appUrl = normalizeUrl(process.env.APP_URL || "http://localhost:3000");
+    const appUrl = normalizeUrl(process.env.APP_URL || DEFAULT_APP_URL);
 
     if (!appId || !appSecret || !entityId) {
       return NextResponse.json(
@@ -63,9 +69,6 @@ export async function POST(req: Request) {
       Math.random() * 100,
     )}`;
 
-    // TODO: Siparişi kalıcı DB/KV'de (ör. Supabase/Postgres/Redis) PENDING olarak kaydet
-    // await savePendingOrder({ orderNumber, customer, items, total, status: "PENDING" });
-
     const ikPayload = {
       entityID: entityId,
       externalEntityID: entityId,
@@ -84,7 +87,14 @@ export async function POST(req: Request) {
     };
 
     const rawBody = JSON.stringify(ikPayload);
-    const signature = signPayload(IKHOKHA_ENDPOINT, rawBody, appSecret);
+    // Önce düz rawBody ile dene; gerekirse useJsEscape = true ile test et
+    const useJsEscape = process.env.IKHOKHA_SIGN_ESCAPE === "true";
+    const signature = signPayload(
+      IKHOKHA_ENDPOINT,
+      rawBody,
+      appSecret,
+      useJsEscape,
+    );
 
     const ikRes = await fetch(IKHOKHA_ENDPOINT, {
       method: "POST",
@@ -108,8 +118,10 @@ export async function POST(req: Request) {
     if (!ikRes.ok || !data?.paylinkUrl) {
       console.error("iKhokha API error:", {
         status: ikRes.status,
-        rawText,
+        useJsEscape,
+        appIdSuffix: appId.slice(-4),
         orderNumber,
+        rawText,
       });
 
       return NextResponse.json(
