@@ -1,35 +1,28 @@
 import { NextResponse } from "next/server";
-import crypto from "crypto";
+import { createHmac } from "node:crypto";
 
-const IKHOKHA_ENDPOINT = "https://api.ikhokha.com/public-api/v1/api/payment";
+const API_ORIGIN = "https://api.ikhokha.com";
+const CREATE_PAYMENT_PATH = "/public-api/v1/api/payment";
 const DEFAULT_APP_URL = "https://country-bazaar-storefront.vercel.app";
 
-function jsStringEscape(str: string): string {
-  return str.replace(/([\\/'"])/g, "\\$1");
+function jsStringEscape(value: string) {
+  return value.replace(/[\\"']/g, "\\$&").replace(/\u0000/g, "\\0");
 }
 
-function signPayload(
-  endpointUrl: string,
-  rawBody: string,
+function createIkhokhaSignature(
+  pathWithQuery: string,
+  body: string,
   secret: string,
-  useJsEscape = false,
-): string {
-  const parsed = new URL(endpointUrl);
-  const basePath = `${parsed.pathname}${parsed.search || ""}`;
-  const bodyForSign = useJsEscape ? jsStringEscape(rawBody) : rawBody;
-  const payloadToSign = `${basePath}${bodyForSign}`;
-  return crypto
-    .createHmac("sha256", secret)
-    .update(payloadToSign)
+) {
+  return createHmac("sha256", secret.trim())
+    .update(jsStringEscape(pathWithQuery + body), "utf8")
     .digest("hex");
 }
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
   if (!trimmed) return DEFAULT_APP_URL;
-  if (!/^https?:\/\//i.test(trimmed)) {
-    return `https://${trimmed}`;
-  }
+  if (!/^https?:\/\//i.test(trimmed)) return `https://${trimmed}`;
   return trimmed;
 }
 
@@ -71,34 +64,34 @@ export async function POST(req: Request) {
 
     const ikPayload = {
       entityID: entityId,
-      externalEntityID: entityId,
+      externalEntityID: orderNumber,
       amount: amountCents,
       currency: "ZAR",
-      requesterUrl: appUrl,
+      requesterUrl: `${appUrl}/checkout`,
+      description: `Country Bazaar order ${orderNumber}`,
+      paymentReference: orderNumber,
       mode: (process.env.IKHOKHA_MODE || "live").trim(),
-      description: `Order #${orderNumber}`,
       externalTransactionID: orderNumber,
       urls: {
         callbackUrl: `${appUrl}/api/ikhokha/webhook`,
-        successPageUrl: `${appUrl}/checkout/success?order=${orderNumber}`,
-        failurePageUrl: `${appUrl}/checkout/failed?order=${orderNumber}`,
-        cancelUrl: `${appUrl}/checkout/cancelled?order=${orderNumber}`,
+        successPageUrl: `${appUrl}/checkout/success?order=${encodeURIComponent(orderNumber)}`,
+        failurePageUrl: `${appUrl}/checkout/failed?order=${encodeURIComponent(orderNumber)}`,
+        cancelUrl: `${appUrl}/checkout/cancelled?order=${encodeURIComponent(orderNumber)}`,
       },
     };
 
     const rawBody = JSON.stringify(ikPayload);
-    // Önce düz rawBody ile dene; gerekirse useJsEscape = true ile test et
-    const useJsEscape = process.env.IKHOKHA_SIGN_ESCAPE === "true";
-    const signature = signPayload(
-      IKHOKHA_ENDPOINT,
+    const url = new URL(CREATE_PAYMENT_PATH, API_ORIGIN);
+    const signature = createIkhokhaSignature(
+      url.pathname + url.search,
       rawBody,
       appSecret,
-      useJsEscape,
     );
 
-    const ikRes = await fetch(IKHOKHA_ENDPOINT, {
+    const ikRes = await fetch(url, {
       method: "POST",
       headers: {
+        Accept: "application/json",
         "Content-Type": "application/json",
         "IK-APPID": appId,
         "IK-SIGN": signature,
@@ -115,11 +108,15 @@ export async function POST(req: Request) {
       data = null;
     }
 
-    if (!ikRes.ok || !data?.paylinkUrl) {
+    if (
+      !ikRes.ok ||
+      !data ||
+      data.responseCode !== "00" ||
+      !data.paylinkUrl ||
+      !data.paylinkID
+    ) {
       console.error("iKhokha API error:", {
         status: ikRes.status,
-        useJsEscape,
-        appIdSuffix: appId.slice(-4),
         orderNumber,
         rawText,
       });
