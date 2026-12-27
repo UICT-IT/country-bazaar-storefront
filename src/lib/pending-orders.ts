@@ -108,3 +108,10 @@ export async function updatePendingOrderStatus(
   await writeStore(store);
   return store[orderNumber];
 }
+
+export async function markOrderStatus(
+  orderNumber: string,
+  status: PendingOrderRecord["status"],
+) {
+  return updatePendingOrderStatus(orderNumber, status);
+}
