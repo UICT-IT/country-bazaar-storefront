@@ -40,6 +40,15 @@ export async function POST(req: Request) {
       !secret ||
       !verifySignature(rawBody, appId, sign, secret, expectedAppId)
     ) {
+      console.warn("[ikhokha-webhook] 401 invalid signature", {
+        hasSecret: Boolean(secret),
+        hasExpectedAppId: Boolean(expectedAppId),
+        appIdMatch: expectedAppId
+          ? appId?.trim() === expectedAppId.trim()
+          : null,
+        hasSign: Boolean(sign),
+        bodyLen: rawBody.length,
+      });
       return NextResponse.json(
         { error: "Invalid webhook signature" },
         { status: 401 },
@@ -61,6 +70,13 @@ export async function POST(req: Request) {
       event?.paylinkID || event?.transactionID || "",
     ).trim();
 
+    console.log("[ikhokha-webhook] received", {
+      orderNumber,
+      paymentRef,
+      status,
+      responseCode,
+    });
+
     if (!orderNumber) {
       return NextResponse.json(
         { error: "Missing order reference" },
@@ -80,6 +96,9 @@ export async function POST(req: Request) {
 
     const pending = await getPendingOrder(orderNumber);
     if (!pending) {
+      console.warn("[ikhokha-webhook] pending_order_not_found", {
+        orderNumber,
+      });
       return NextResponse.json(
         {
           received: true,
@@ -90,12 +109,12 @@ export async function POST(req: Request) {
       );
     }
 
-    if (pending.status === "FULFILLED") {
+    if (pending.status === "FULFILLED" && pending.odooOrderId) {
       return NextResponse.json({
         success: true,
         duplicate: true,
         orderNumber,
-        odooOrderId: pending.odooOrderId ?? null,
+        odooOrderId: pending.odooOrderId,
       });
     }
 
@@ -104,26 +123,49 @@ export async function POST(req: Request) {
         ? (pending.payload as Partial<OrderPayload>)
         : {};
 
+    const items = Array.isArray(pending.items) ? pending.items : [];
+    if (items.length === 0) {
+      console.error("[ikhokha-webhook] empty pending items", { orderNumber });
+      return NextResponse.json(
+        { error: "Pending order has no items" },
+        { status: 422 },
+      );
+    }
+
     const { saleOrderId, alreadyExists } = await createOdooOrderAndNotify({
       ...basePayload,
       customer: pending.customer,
-      items: pending.items as OrderPayload["items"],
+      items: items as OrderPayload["items"],
       total: pending.total,
       orderNumber,
       paymentRef,
     } as OrderPayload);
 
-    await markOrderStatus(
+    if (saleOrderId == null) {
+      console.error("[ikhokha-webhook] odoo returned null saleOrderId", {
+        orderNumber,
+      });
+      return NextResponse.json(
+        { error: "Failed to create Odoo sales order" },
+        { status: 502 },
+      );
+    }
+
+    await markOrderStatus(orderNumber, "FULFILLED", {
+      odooOrderId: saleOrderId,
+    });
+
+    console.log("[ikhokha-webhook] fulfilled", {
       orderNumber,
-      "FULFILLED",
-      saleOrderId != null ? { odooOrderId: saleOrderId } : undefined,
-    );
+      saleOrderId,
+      alreadyExists,
+    });
 
     return NextResponse.json({
       success: true,
       orderNumber,
       paymentRef,
-      odooOrderId: saleOrderId ?? null,
+      odooOrderId: saleOrderId,
       alreadyExists: Boolean(alreadyExists),
     });
   } catch (error: any) {
