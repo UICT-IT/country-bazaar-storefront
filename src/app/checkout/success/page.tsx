@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
-
 interface SuccessPageProps {
   searchParams: Promise<{ order?: string }>;
 }
@@ -18,7 +16,8 @@ async function OrderReference({
 
   return (
     <div className="mt-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
-      Order Reference: <span className="font-mono font-semibold">{order}</span>
+      Order Reference:{" "}
+      <span className="font-mono font-semibold">{order}</span>
     </div>
   );
 }

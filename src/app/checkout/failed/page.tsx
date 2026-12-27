@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
-
 interface FailedPageProps {
   searchParams: Promise<{ order?: string }>;
 }
