@@ -1,14 +1,29 @@
+import { Suspense } from "react";
 import Link from "next/link";
+
+export const dynamic = "force-dynamic";
 
 interface FailedPageProps {
   searchParams: Promise<{ order?: string }>;
 }
 
-export default async function CheckoutFailedPage({
+async function OrderReference({
   searchParams,
-}: FailedPageProps) {
+}: {
+  searchParams: Promise<{ order?: string }>;
+}) {
   const { order } = await searchParams;
 
+  if (!order) return null;
+
+  return (
+    <div className="mt-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
+      Order Reference: <span className="font-mono font-semibold">{order}</span>
+    </div>
+  );
+}
+
+export default function CheckoutFailedPage({ searchParams }: FailedPageProps) {
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
       <div className="w-full rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
@@ -20,12 +35,9 @@ export default async function CheckoutFailedPage({
           The payment could not be completed. No order was confirmed.
         </p>
 
-        {order ? (
-          <div className="mt-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
-            Order Reference:{" "}
-            <span className="font-mono font-semibold">{order}</span>
-          </div>
-        ) : null}
+        <Suspense fallback={null}>
+          <OrderReference searchParams={searchParams} />
+        </Suspense>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link

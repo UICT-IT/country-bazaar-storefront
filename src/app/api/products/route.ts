@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queryOdooProducts } from "@/lib/odoo";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
+    const searchParams = req.nextUrl.searchParams;
     const rawCategory = (searchParams.get("category") || "All").trim();
     const q = (searchParams.get("q") || "").trim();
 
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(result, {
       headers: {
-        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+        "Cache-Control": "no-store",
       },
     });
   } catch (error: any) {

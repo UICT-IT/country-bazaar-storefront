@@ -1,32 +1,49 @@
+import { Suspense } from "react";
 import Link from "next/link";
+
+export const dynamic = "force-dynamic";
 
 interface CancelledPageProps {
   searchParams: Promise<{ order?: string }>;
 }
 
-export default async function CheckoutCancelledPage({
+async function OrderReference({
   searchParams,
-}: CancelledPageProps) {
+}: {
+  searchParams: Promise<{ order?: string }>;
+}) {
   const { order } = await searchParams;
 
+  if (!order) return null;
+
+  return (
+    <div className="mt-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
+      Order Reference:{" "}
+      <span className="font-mono font-semibold">{order}</span>
+    </div>
+  );
+}
+
+export default function CheckoutCancelledPage({
+  searchParams,
+}: CancelledPageProps) {
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
       <div className="w-full rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100 text-2xl font-bold text-neutral-700">
           !
         </div>
-        <h1 className="text-2xl font-bold text-neutral-900">Payment Cancelled</h1>
+        <h1 className="text-2xl font-bold text-neutral-900">
+          Payment Cancelled
+        </h1>
         <p className="mt-2 text-sm text-neutral-600">
           You returned to the store before completing payment. No charge was
           made.
         </p>
 
-        {order ? (
-          <div className="mt-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
-            Order Reference:{" "}
-            <span className="font-mono font-semibold">{order}</span>
-          </div>
-        ) : null}
+        <Suspense fallback={null}>
+          <OrderReference searchParams={searchParams} />
+        </Suspense>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
