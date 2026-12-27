@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { OrderSuccessCleaner } from "@/components/order-success-cleaner"; // yolunu kendine göre ayarla
 
 interface SuccessPageProps {
   searchParams: Promise<{ order?: string }>;
@@ -27,6 +28,9 @@ export default function CheckoutSuccessPage({
 }: SuccessPageProps) {
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
+      {/* Sayfa açıldığı anda tarayıcıdaki sepeti sıfırlar */}
+      <OrderSuccessCleaner isPaid={true} />
+
       <div className="w-full rounded-2xl border border-neutral-300 bg-white p-8 shadow-sm">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100 text-2xl font-bold text-neutral-800">
           ✓
