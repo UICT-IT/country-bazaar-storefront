@@ -5,6 +5,8 @@ import { getPendingOrder, markOrderStatus } from "@/lib/pending-orders";
 
 const CALLBACK_PATH = "/api/ikhokha/webhook";
 
+type OrderPayload = Parameters<typeof createOdooOrderAndNotify>[0];
+
 function jsStringEscape(value: string) {
   return value.replace(/[\\"']/g, "\\$&").replace(/\u0000/g, "\\0");
 }
@@ -97,20 +99,32 @@ export async function POST(req: Request) {
       });
     }
 
+    const basePayload =
+      pending.payload && typeof pending.payload === "object"
+        ? (pending.payload as Partial<OrderPayload>)
+        : {};
+
     const { saleOrderId, alreadyExists } = await createOdooOrderAndNotify({
-      ...pending.payload,
+      ...basePayload,
+      customer: pending.customer,
+      items: pending.items as OrderPayload["items"],
+      total: pending.total,
       orderNumber,
       paymentRef,
-    });
+    } as OrderPayload);
 
-    await markOrderStatus(orderNumber, "FULFILLED", saleOrderId);
+    await markOrderStatus(
+      orderNumber,
+      "FULFILLED",
+      saleOrderId != null ? { odooOrderId: saleOrderId } : undefined,
+    );
 
     return NextResponse.json({
       success: true,
       orderNumber,
       paymentRef,
-      odooOrderId: saleOrderId,
-      alreadyExists,
+      odooOrderId: saleOrderId ?? null,
+      alreadyExists: Boolean(alreadyExists),
     });
   } catch (error: any) {
     console.error("iKhokha webhook error:", error);
