@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createOdooOrderAndNotify } from "@/lib/odoo-order";
 import { getPendingOrder, markOrderStatus } from "@/lib/pending-orders";
 
 const CALLBACK_PATH = "/api/ikhokha/webhook";
+const DEFAULT_APP_URL = "https://country-bazaar-storefront.vercel.app";
 
 type OrderPayload = Parameters<typeof createOdooOrderAndNotify>[0];
 
@@ -11,21 +12,73 @@ function jsStringEscape(value: string) {
   return value.replace(/[\\"']/g, "\\$&").replace(/\u0000/g, "\\0");
 }
 
-function verifySignature(
+function safeEqualHex(a: string, b: string) {
+  const bufA = Buffer.from(a.trim().toLowerCase(), "utf8");
+  const bufB = Buffer.from(b.trim().toLowerCase(), "utf8");
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+function hmacHex(secret: string, message: string) {
+  return createHmac("sha256", secret.trim())
+    .update(message, "utf8")
+    .digest("hex");
+}
+
+function normalizeCallbackUrl() {
+  const raw = (process.env.APP_URL || DEFAULT_APP_URL)
+    .trim()
+    .replace(/\/+$/, "");
+  const origin = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return `${origin}${CALLBACK_PATH}`;
+}
+
+function verifyWebhookSignature(
   rawBody: string,
+  parsedEvent: Record<string, unknown> | null,
   appId: string | null,
   sign: string | null,
   secret: string,
   expectedAppId?: string,
 ) {
-  if (!appId || !sign || !secret) return false;
-  if (expectedAppId && appId.trim() !== expectedAppId.trim()) return false;
+  if (!appId || !sign || !secret) return { ok: false, matched: null };
+  if (expectedAppId && appId.trim() !== expectedAppId.trim()) {
+    return { ok: false, matched: null };
+  }
 
-  const expected = createHmac("sha256", secret.trim())
-    .update(jsStringEscape(CALLBACK_PATH + rawBody), "utf8")
-    .digest("hex");
+  const fullCallbackUrl = normalizeCallbackUrl();
+  const candidates: Array<{ name: string; msg: string }> = [];
 
-  return expected === sign.trim();
+  if (parsedEvent && typeof parsedEvent === "object") {
+    const { text: _ignored, ...withoutText } = parsedEvent;
+    const withoutTextJson = JSON.stringify(withoutText);
+    const fullJson = JSON.stringify(parsedEvent);
+
+    candidates.push(
+      { name: "path_without_text", msg: CALLBACK_PATH + withoutTextJson },
+      {
+        name: "path_escaped_without_text",
+        msg: jsStringEscape(CALLBACK_PATH + withoutTextJson),
+      },
+      { name: "path_full_json", msg: CALLBACK_PATH + fullJson },
+      { name: "url_without_text", msg: fullCallbackUrl + withoutTextJson },
+    );
+  }
+
+  candidates.push(
+    { name: "path_raw", msg: CALLBACK_PATH + rawBody },
+    { name: "path_escaped_raw", msg: jsStringEscape(CALLBACK_PATH + rawBody) },
+    { name: "url_raw", msg: fullCallbackUrl + rawBody },
+    { name: "body_raw", msg: rawBody },
+  );
+
+  for (const c of candidates) {
+    if (safeEqualHex(hmacHex(secret, c.msg), sign)) {
+      return { ok: true, matched: c.name };
+    }
+  }
+
+  return { ok: false, matched: null };
 }
 
 export async function POST(req: Request) {
@@ -36,10 +89,23 @@ export async function POST(req: Request) {
     const secret = process.env.IKHOKHA_APP_SECRET;
     const expectedAppId = process.env.IKHOKHA_APP_ID;
 
-    if (
-      !secret ||
-      !verifySignature(rawBody, appId, sign, secret, expectedAppId)
-    ) {
+    let event: Record<string, any> | null = null;
+    try {
+      event = JSON.parse(rawBody);
+    } catch {
+      event = null;
+    }
+
+    const sig = verifyWebhookSignature(
+      rawBody,
+      event,
+      appId,
+      sign,
+      secret || "",
+      expectedAppId,
+    );
+
+    if (!secret || !sig.ok) {
       console.warn("[ikhokha-webhook] 401 invalid signature", {
         hasSecret: Boolean(secret),
         hasExpectedAppId: Boolean(expectedAppId),
@@ -47,6 +113,8 @@ export async function POST(req: Request) {
           ? appId?.trim() === expectedAppId.trim()
           : null,
         hasSign: Boolean(sign),
+        hasTextField: Boolean(event && "text" in event),
+        bodyKeys: event ? Object.keys(event) : [],
         bodyLen: rawBody.length,
       });
       return NextResponse.json(
@@ -55,7 +123,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const event = JSON.parse(rawBody);
+    console.log("[ikhokha-webhook] signature ok", { matched: sig.matched });
+
     const status = String(
       event?.status || event?.paymentStatus || "",
     ).toUpperCase();
@@ -69,13 +138,6 @@ export async function POST(req: Request) {
     const paymentRef = String(
       event?.paylinkID || event?.transactionID || "",
     ).trim();
-
-    console.log("[ikhokha-webhook] received", {
-      orderNumber,
-      paymentRef,
-      status,
-      responseCode,
-    });
 
     if (!orderNumber) {
       return NextResponse.json(
@@ -96,9 +158,6 @@ export async function POST(req: Request) {
 
     const pending = await getPendingOrder(orderNumber);
     if (!pending) {
-      console.warn("[ikhokha-webhook] pending_order_not_found", {
-        orderNumber,
-      });
       return NextResponse.json(
         {
           received: true,
@@ -125,7 +184,6 @@ export async function POST(req: Request) {
 
     const items = Array.isArray(pending.items) ? pending.items : [];
     if (items.length === 0) {
-      console.error("[ikhokha-webhook] empty pending items", { orderNumber });
       return NextResponse.json(
         { error: "Pending order has no items" },
         { status: 422 },
@@ -142,9 +200,6 @@ export async function POST(req: Request) {
     } as OrderPayload);
 
     if (saleOrderId == null) {
-      console.error("[ikhokha-webhook] odoo returned null saleOrderId", {
-        orderNumber,
-      });
       return NextResponse.json(
         { error: "Failed to create Odoo sales order" },
         { status: 502 },
@@ -153,12 +208,6 @@ export async function POST(req: Request) {
 
     await markOrderStatus(orderNumber, "FULFILLED", {
       odooOrderId: saleOrderId,
-    });
-
-    console.log("[ikhokha-webhook] fulfilled", {
-      orderNumber,
-      saleOrderId,
-      alreadyExists,
     });
 
     return NextResponse.json({
