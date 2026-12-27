@@ -38,6 +38,7 @@ export interface OdooProductsResult {
 }
 
 let rpcCounter = 1;
+let cachedAuth: { uid: number; expiresAt: number; key: string } | null = null;
 
 async function odooRpc(
   url: string,
@@ -70,6 +71,35 @@ async function odooRpc(
     );
   }
   return data.result;
+}
+
+async function getOdooUid(
+  url: string,
+  db: string,
+  username: string,
+  apiKey: string,
+): Promise<number> {
+  const key = `${url}|${db}|${username}`;
+  const now = Date.now();
+  if (cachedAuth && cachedAuth.key === key && cachedAuth.expiresAt > now) {
+    return cachedAuth.uid;
+  }
+
+  const uid = await odooRpc(url, "common", "authenticate", [
+    db,
+    username,
+    apiKey,
+    {},
+  ]);
+  if (!uid) {
+    cachedAuth = null;
+    throw new Error(
+      "Odoo authentication failed. Check ODOO_USERNAME, ODOO_API_KEY, and ODOO_DB.",
+    );
+  }
+
+  cachedAuth = { uid, expiresAt: now + 15 * 60 * 1000, key };
+  return uid;
 }
 
 function getOdooConfig() {
@@ -123,17 +153,7 @@ export async function queryOdooProducts(
   const companyId = cfg.companyId;
 
   try {
-    const uid = await odooRpc(url, "common", "authenticate", [
-      db,
-      username,
-      apiKey,
-      {},
-    ]);
-    if (!uid) {
-      throw new Error(
-        "Odoo authentication failed. Check ODOO_USERNAME, ODOO_API_KEY, and ODOO_DB.",
-      );
-    }
+    const uid = await getOdooUid(url, db, username, apiKey);
 
     const domain: unknown[] = [
       ["sale_ok", "=", true],
@@ -206,7 +226,6 @@ export async function queryOdooProducts(
             "website_sequence",
             "uom_id",
             "qty_available",
-            "image_256",
             "barcode",
           ],
           order: "website_sequence asc, id asc",
@@ -253,9 +272,7 @@ export async function queryOdooProducts(
         unit: Array.isArray(item.uom_id) ? item.uom_id[1] : "Unit",
         qtyAvailable: qty,
         inStock: qty > 0,
-        imageUrl: item.image_256
-          ? `data:image/png;base64,${item.image_256}`
-          : null,
+        imageUrl: `/api/product-image/${item.id}`,
         barcode: item.barcode || undefined,
         websiteSequence: Number(item.website_sequence ?? 0),
       };
@@ -307,7 +324,7 @@ export async function getOdooProducts(
 ): Promise<OdooProductsResult> {
   await connection();
   return queryOdooProducts({
-    limit: 60,
+    limit: 1000,
     offset: 0,
     ...options,
   });

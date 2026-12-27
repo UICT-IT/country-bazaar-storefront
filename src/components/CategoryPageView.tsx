@@ -22,6 +22,7 @@ interface CategoryPageViewProps {
   onClearSearch: () => void;
   cart: Record<number, number>;
   onUpdateQty: (id: number, delta: number) => void;
+  isLoading?: boolean;
 }
 
 type SortOption = "featured" | "price_asc" | "price_desc" | "name_asc";
@@ -35,6 +36,7 @@ export default function CategoryPageView({
   onClearSearch,
   cart,
   onUpdateQty,
+  isLoading = false,
 }: CategoryPageViewProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("featured");
@@ -275,7 +277,7 @@ export default function CategoryPageView({
 
                     {isExpanded && catItems.length > 0 && (
                       <ul className="mt-1.5 ml-2.5 pl-2.5 border-l-2 border-black space-y-1 max-h-60 overflow-y-auto pr-1">
-                        {catItems.slice(0, 14).map((item) => {
+                        {catItems.map((item) => {
                           const isFocused =
                             isSelected &&
                             activeSubFocus.toLowerCase() ===
@@ -301,11 +303,6 @@ export default function CategoryPageView({
                             </li>
                           );
                         })}
-                        {catItems.length > 14 && (
-                          <li className="text-[10px] font-semibold text-neutral-400 pt-0.5 pl-1.5">
-                            +{catItems.length - 14} more in {cat}
-                          </li>
-                        )}
                       </ul>
                     )}
                   </div>
@@ -317,212 +314,217 @@ export default function CategoryPageView({
 
         {/* SAĞ PANEL */}
         <div className="space-y-6 min-w-0">
-          {/* Öne Çıkanlar */}
-          {featuredProducts.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-center text-lg sm:text-xl font-extrabold text-black tracking-tight">
-                Featured in {selectedCategory}
-              </h2>
+          {isLoading ? (
+            <div className="bg-white rounded-2xl border border-neutral-200 p-16 text-center space-y-3 shadow-2xs">
+              <div className="mx-auto w-7 h-7 rounded-full border-2 border-neutral-200 border-t-black animate-spin" />
+              <p className="text-sm font-bold text-black">Loading...</p>
+            </div>
+          ) : (
+            <>
+              {/* Öne Çıkanlar */}
+              {featuredProducts.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="text-center text-lg sm:text-xl font-extrabold text-black tracking-tight">
+                    Featured in {selectedCategory}
+                  </h2>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                {featuredProducts.map((product) => {
-                  const qtyInCart = cart[product.id] || 0;
-                  return (
-                    <div
-                      key={`top-${product.id}`}
-                      className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                    {featuredProducts.map((product) => {
+                      const qtyInCart = cart[product.id] || 0;
+                      return (
+                        <div
+                          key={`top-${product.id}`}
+                          className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
+                        >
+                          <div>
+                            <div className="relative h-32 sm:h-36 rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-2.5">
+                              <span className="absolute top-2 left-2 bg-black text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                TOP PICK
+                              </span>
+                              {product.imageUrl ? (
+                                <img
+                                  src={product.imageUrl}
+                                  alt={product.name}
+                                  className="w-full h-full object-contain p-2"
+                                />
+                              ) : (
+                                <ShoppingBasket className="w-7 h-7 text-neutral-300" />
+                              )}
+                            </div>
+                            <h3 className="text-xs font-semibold text-black line-clamp-2 min-h-[2.2rem] leading-snug">
+                              {product.name}
+                            </h3>
+                          </div>
+
+                          <div className="pt-2.5 mt-2.5 space-y-2">
+                            <div className="bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
+                              R {product.price.toFixed(2)}
+                            </div>
+
+                            {qtyInCart > 0 ? (
+                              <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1">
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateQty(product.id, -1)}
+                                  className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                                >
+                                  <Minus className="w-3 h-3" />
+                                </button>
+                                <span className="text-xs font-extrabold tabular-nums">
+                                  {qtyInCart}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateQty(product.id, 1)}
+                                  className="w-6 h-6 rounded-md bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(product.id, 1)}
+                                className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs transition cursor-pointer"
+                              >
+                                Add to Basket
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Stok & Sıralama Çubuğu */}
+              <div className="bg-white rounded-xl border border-neutral-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setInStockOnly((v) => !v)}
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-black cursor-pointer"
+                  >
+                    <span
+                      className={`w-4 h-4 rounded flex items-center justify-center border transition ${
+                        inStockOnly
+                          ? "bg-black border-black text-white"
+                          : "border-neutral-300 bg-white"
+                      }`}
                     >
-                      <div>
-                        <div className="relative h-32 sm:h-36 rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-2.5">
-                          <span className="absolute top-2 left-2 bg-black text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
-                            TOP PICK
+                      {inStockOnly && <Check className="w-3 h-3 stroke-[3]" />}
+                    </span>
+                    <span>In Stock</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    className="text-xs font-semibold text-black bg-neutral-50 border border-neutral-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-black cursor-pointer"
+                  >
+                    <option value="featured">Smart Sort</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
+                    <option value="name_asc">Name: A to Z</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Ürün Grid'i */}
+              {sortedProducts.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                  {sortedProducts.map((product) => {
+                    const qtyInCart = cart[product.id] || 0;
+                    return (
+                      <div
+                        key={product.id}
+                        className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
+                      >
+                        <div>
+                          <div className="h-36 w-full rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-3">
+                            {product.imageUrl ? (
+                              <img
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="w-full h-full object-contain p-2"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center text-neutral-400 gap-1">
+                                <Search className="w-6 h-6 stroke-[1.6]" />
+                                <span className="text-[11px] font-bold uppercase">
+                                  {product.name.slice(0, 2)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <h3 className="text-xs sm:text-sm font-semibold text-black line-clamp-2 min-h-[2.5rem] leading-snug">
+                            {product.name}
+                          </h3>
+                          <p className="text-[11px] text-neutral-500 mt-1">
+                            Unit: {product.unit}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 mt-3 border-t border-neutral-100 space-y-2">
+                          <span className="block bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
+                            R {product.price.toFixed(2)}
                           </span>
-                          {product.imageUrl ? (
-                            <img
-                              src={product.imageUrl}
-                              alt={product.name}
-                              className="w-full h-full object-contain p-2"
-                            />
+
+                          {qtyInCart > 0 ? (
+                            <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(product.id, -1)}
+                                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="text-xs font-extrabold tabular-nums">
+                                {qtyInCart}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(product.id, 1)}
+                                className="w-7 h-7 rounded-lg bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           ) : (
-                            <ShoppingBasket className="w-7 h-7 text-neutral-300" />
-                          )}
-                        </div>
-                        <h3 className="text-xs font-semibold text-black line-clamp-2 min-h-[2.2rem] leading-snug">
-                          {product.name}
-                        </h3>
-                      </div>
-
-                      <div className="pt-2.5 mt-2.5 space-y-2">
-                        <div className="bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
-                          R {product.price.toFixed(2)}
-                        </div>
-
-                        {qtyInCart > 0 ? (
-                          <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1">
-                            <button
-                              type="button"
-                              onClick={() => onUpdateQty(product.id, -1)}
-                              className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="text-xs font-extrabold tabular-nums">
-                              {qtyInCart}
-                            </span>
                             <button
                               type="button"
                               onClick={() => onUpdateQty(product.id, 1)}
-                              className="w-6 h-6 rounded-md bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+                              className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add to Basket</span>
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(product.id, 1)}
-                            className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs transition cursor-pointer"
-                          >
-                            Add to Basket
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Stok & Sıralama Çubuğu */}
-          <div className="bg-white rounded-xl border border-neutral-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setInStockOnly((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-black cursor-pointer"
-              >
-                <span
-                  className={`w-4 h-4 rounded flex items-center justify-center border transition ${
-                    inStockOnly
-                      ? "bg-black border-black text-white"
-                      : "border-neutral-300 bg-white"
-                  }`}
-                >
-                  {inStockOnly && <Check className="w-3 h-3 stroke-[3]" />}
-                </span>
-                <span>In Stock</span>
-              </button>
-
-              <span className="text-xs text-neutral-500 tabular-nums">
-                {sortedProducts.length} items
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="text-xs font-semibold text-black bg-neutral-50 border border-neutral-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-black cursor-pointer"
-              >
-                <option value="featured">Smart Sort</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="name_asc">Name: A to Z</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Ürün Grid'i */}
-          {sortedProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
-              {sortedProducts.map((product) => {
-                const qtyInCart = cart[product.id] || 0;
-                return (
-                  <div
-                    key={product.id}
-                    className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
-                  >
-                    <div>
-                      <div className="h-36 w-full rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-3">
-                        {product.imageUrl ? (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="w-full h-full object-contain p-2"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center text-neutral-400 gap-1">
-                            <Search className="w-6 h-6 stroke-[1.6]" />
-                            <span className="text-[11px] font-bold uppercase">
-                              {product.name.slice(0, 2)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <h3 className="text-xs sm:text-sm font-semibold text-black line-clamp-2 min-h-[2.5rem] leading-snug">
-                        {product.name}
-                      </h3>
-                      <p className="text-[11px] text-neutral-500 mt-1">
-                        Unit: {product.unit}
-                      </p>
-                    </div>
-
-                    <div className="pt-3 mt-3 border-t border-neutral-100 space-y-2">
-                      <span className="block bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
-                        R {product.price.toFixed(2)}
-                      </span>
-
-                      {qtyInCart > 0 ? (
-                        <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(product.id, -1)}
-                            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="text-xs font-extrabold tabular-nums">
-                            {qtyInCart}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(product.id, 1)}
-                            className="w-7 h-7 rounded-lg bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
+                          )}
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(product.id, 1)}
-                          className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add to Basket</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl border border-neutral-200 p-10 text-center space-y-3">
-              <p className="text-sm font-bold text-black">
-                No products matched in {selectedCategory}.
-              </p>
-              <button
-                type="button"
-                onClick={handleClearAll}
-                className="bg-black hover:bg-neutral-800 text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
-              >
-                Reset Filters
-              </button>
-            </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-neutral-200 p-10 text-center space-y-3">
+                  <p className="text-sm font-bold text-black">
+                    No products matched in {selectedCategory}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClearAll}
+                    className="bg-black hover:bg-neutral-800 text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

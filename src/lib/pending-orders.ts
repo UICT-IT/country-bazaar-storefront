@@ -23,9 +23,16 @@ const DATA_DIR =
 
 const PENDING_ORDERS_FILE = path.join(DATA_DIR, "pending-orders.json");
 
-async function readStore(): Promise<Record<string, PendingOrderRecord>> {
+function isReadOnlyError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === "EROFS" || code === "EACCES" || code === "EPERM";
+}
+
+async function readStoreFrom(
+  filePath: string,
+): Promise<Record<string, PendingOrderRecord>> {
   try {
-    const raw = await fs.readFile(PENDING_ORDERS_FILE, "utf8");
+    const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch (err: any) {
@@ -34,13 +41,42 @@ async function readStore(): Promise<Record<string, PendingOrderRecord>> {
   }
 }
 
+async function readStore(): Promise<Record<string, PendingOrderRecord>> {
+  try {
+    return await readStoreFrom(PENDING_ORDERS_FILE);
+  } catch (err) {
+    if (isReadOnlyError(err)) {
+      return readStoreFrom("/tmp/country-bazaar-data/pending-orders.json");
+    }
+    throw err;
+  }
+}
+
+async function writeStoreTo(
+  dir: string,
+  filePath: string,
+  data: Record<string, PendingOrderRecord>,
+) {
+  await fs.mkdir(dir, { recursive: true });
+  const tmpFile = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmpFile, JSON.stringify(data, null, 2), "utf8");
+  await fs.rename(tmpFile, filePath);
+}
+
 async function writeStore(data: Record<string, PendingOrderRecord>) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    PENDING_ORDERS_FILE,
-    JSON.stringify(data, null, 2),
-    "utf8",
-  );
+  try {
+    await writeStoreTo(DATA_DIR, PENDING_ORDERS_FILE, data);
+  } catch (err) {
+    if (isReadOnlyError(err)) {
+      await writeStoreTo(
+        "/tmp/country-bazaar-data",
+        "/tmp/country-bazaar-data/pending-orders.json",
+        data,
+      );
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function savePendingOrder(

@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const parsedLimit = Number(searchParams.get("limit"));
     const limit =
       Number.isFinite(parsedLimit) && parsedLimit > 0
-        ? Math.min(parsedLimit, 200)
+        ? Math.min(parsedLimit, 500)
         : 60;
 
     const parsedOffset = Number(searchParams.get("offset"));
@@ -32,9 +32,13 @@ export async function GET(req: NextRequest) {
       offset,
     });
 
+    const isDefaultHomeCatalog = rawCategory === "All" && !q && offset === 0;
+
     return NextResponse.json(result, {
       headers: {
-        "Cache-Control": "no-store",
+        "Cache-Control": isDefaultHomeCatalog
+          ? "public, s-maxage=60, stale-while-revalidate=300"
+          : "no-store",
       },
     });
   } catch (error: any) {
