@@ -4,7 +4,6 @@ import { createOdooOrderAndNotify } from "@/lib/odoo-order";
 import { getPendingOrder, markOrderStatus } from "@/lib/pending-orders";
 
 const CALLBACK_PATH = "/api/ikhokha/webhook";
-const DEFAULT_APP_URL = "https://country-bazaar-storefront.vercel.app";
 
 type OrderPayload = Parameters<typeof createOdooOrderAndNotify>[0];
 
@@ -25,15 +24,26 @@ function hmacHex(secret: string, message: string) {
     .digest("hex");
 }
 
-function normalizeCallbackUrl() {
-  const raw = (process.env.APP_URL || DEFAULT_APP_URL)
-    .trim()
-    .replace(/\/+$/, "");
-  const origin = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return `${origin}${CALLBACK_PATH}`;
+function getRequestPathname(req: Request) {
+  try {
+    return new URL(req.url).pathname || CALLBACK_PATH;
+  } catch {
+    return CALLBACK_PATH;
+  }
+}
+
+function getFullCallbackUrl(req: Request) {
+  const envUrl = process.env.APP_URL?.trim().replace(/\/+$/, "");
+  if (envUrl) {
+    const origin = /^https?:\/\//i.test(envUrl) ? envUrl : `https://${envUrl}`;
+    return `${origin}${CALLBACK_PATH}`;
+  }
+  const url = new URL(req.url);
+  return `${url.origin}${CALLBACK_PATH}`;
 }
 
 function verifyWebhookSignature(
+  req: Request,
   rawBody: string,
   parsedEvent: Record<string, unknown> | null,
   appId: string | null,
@@ -46,7 +56,10 @@ function verifyWebhookSignature(
     return { ok: false, matched: null };
   }
 
-  const fullCallbackUrl = normalizeCallbackUrl();
+  const reqPath = getRequestPathname(req);
+  const fullCallbackUrl = getFullCallbackUrl(req);
+  const paths = Array.from(new Set([CALLBACK_PATH, reqPath]));
+
   const candidates: Array<{ name: string; msg: string }> = [];
 
   if (parsedEvent && typeof parsedEvent === "object") {
@@ -54,20 +67,30 @@ function verifyWebhookSignature(
     const withoutTextJson = JSON.stringify(withoutText);
     const fullJson = JSON.stringify(parsedEvent);
 
+    for (const p of paths) {
+      candidates.push(
+        { name: `path_without_text:${p}`, msg: p + withoutTextJson },
+        { name: `path_escaped_without_text:${p}`, msg: jsStringEscape(p + withoutTextJson) },
+        { name: `path_full_json:${p}`, msg: p + fullJson },
+        { name: `path_raw:${p}`, msg: p + rawBody },
+        { name: `path_escaped_raw:${p}`, msg: jsStringEscape(p + rawBody) },
+      );
+    }
+
     candidates.push(
-      { name: "path_without_text", msg: CALLBACK_PATH + withoutTextJson },
-      {
-        name: "path_escaped_without_text",
-        msg: jsStringEscape(CALLBACK_PATH + withoutTextJson),
-      },
-      { name: "path_full_json", msg: CALLBACK_PATH + fullJson },
       { name: "url_without_text", msg: fullCallbackUrl + withoutTextJson },
+      { name: "url_full_json", msg: fullCallbackUrl + fullJson },
     );
+  } else {
+    for (const p of paths) {
+      candidates.push(
+        { name: `path_raw:${p}`, msg: p + rawBody },
+        { name: `path_escaped_raw:${p}`, msg: jsStringEscape(p + rawBody) },
+      );
+    }
   }
 
   candidates.push(
-    { name: "path_raw", msg: CALLBACK_PATH + rawBody },
-    { name: "path_escaped_raw", msg: jsStringEscape(CALLBACK_PATH + rawBody) },
     { name: "url_raw", msg: fullCallbackUrl + rawBody },
     { name: "body_raw", msg: rawBody },
   );
@@ -97,6 +120,7 @@ export async function POST(req: Request) {
     }
 
     const sig = verifyWebhookSignature(
+      req,
       rawBody,
       event,
       appId,
@@ -109,13 +133,13 @@ export async function POST(req: Request) {
       console.warn("[ikhokha-webhook] 401 invalid signature", {
         hasSecret: Boolean(secret),
         hasExpectedAppId: Boolean(expectedAppId),
-        appIdMatch: expectedAppId
-          ? appId?.trim() === expectedAppId.trim()
-          : null,
+        appIdMatch: expectedAppId ? appId?.trim() === expectedAppId.trim() : null,
         hasSign: Boolean(sign),
+        signLen: sign?.trim().length ?? 0,
         hasTextField: Boolean(event && "text" in event),
         bodyKeys: event ? Object.keys(event) : [],
         bodyLen: rawBody.length,
+        path: getRequestPathname(req),
       });
       return NextResponse.json(
         { error: "Invalid webhook signature" },
