@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { queryOdooProducts } from "@/lib/odoo";
 
-export const dynamic = "force-dynamic";
-
 export async function GET(req: NextRequest) {
+  await connection();
+
   try {
     const searchParams = req.nextUrl.searchParams;
     const rawCategory = (searchParams.get("category") || "All").trim();
