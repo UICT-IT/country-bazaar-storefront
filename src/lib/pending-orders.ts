@@ -1,10 +1,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+export type PendingOrderStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "CANCELLED"
+  | "FULFILLED";
+
 export interface PendingOrderRecord {
   orderNumber: string;
   createdAt: string;
-  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+  status: PendingOrderStatus;
   customer: {
     fullName: string;
     phone: string;
@@ -14,11 +21,19 @@ export interface PendingOrderRecord {
   };
   items: unknown[];
   total: number;
+  odooOrderId?: number | string;
+  payload?: unknown;
 }
+
+const FALLBACK_DATA_DIR = "/tmp/country-bazaar-data";
+const FALLBACK_PENDING_ORDERS_FILE = path.join(
+  FALLBACK_DATA_DIR,
+  "pending-orders.json",
+);
 
 const DATA_DIR =
   process.env.VERCEL || process.env.NODE_ENV === "production"
-    ? "/tmp/country-bazaar-data"
+    ? FALLBACK_DATA_DIR
     : path.join(process.cwd(), ".data");
 
 const PENDING_ORDERS_FILE = path.join(DATA_DIR, "pending-orders.json");
@@ -46,7 +61,7 @@ async function readStore(): Promise<Record<string, PendingOrderRecord>> {
     return await readStoreFrom(PENDING_ORDERS_FILE);
   } catch (err) {
     if (isReadOnlyError(err)) {
-      return readStoreFrom("/tmp/country-bazaar-data/pending-orders.json");
+      return readStoreFrom(FALLBACK_PENDING_ORDERS_FILE);
     }
     throw err;
   }
@@ -68,11 +83,7 @@ async function writeStore(data: Record<string, PendingOrderRecord>) {
     await writeStoreTo(DATA_DIR, PENDING_ORDERS_FILE, data);
   } catch (err) {
     if (isReadOnlyError(err)) {
-      await writeStoreTo(
-        "/tmp/country-bazaar-data",
-        "/tmp/country-bazaar-data/pending-orders.json",
-        data,
-      );
+      await writeStoreTo(FALLBACK_DATA_DIR, FALLBACK_PENDING_ORDERS_FILE, data);
       return;
     }
     throw err;
@@ -100,18 +111,26 @@ export async function getPendingOrder(orderNumber: string) {
 
 export async function updatePendingOrderStatus(
   orderNumber: string,
-  status: PendingOrderRecord["status"],
+  status: PendingOrderStatus,
+  meta?: { odooOrderId?: number | string; payload?: unknown },
 ) {
   const store = await readStore();
   if (!store[orderNumber]) return null;
   store[orderNumber].status = status;
+  if (meta?.odooOrderId !== undefined) {
+    store[orderNumber].odooOrderId = meta.odooOrderId;
+  }
+  if (meta?.payload !== undefined) {
+    store[orderNumber].payload = meta.payload;
+  }
   await writeStore(store);
   return store[orderNumber];
 }
 
 export async function markOrderStatus(
   orderNumber: string,
-  status: PendingOrderRecord["status"],
+  status: PendingOrderStatus,
+  meta?: { odooOrderId?: number | string; payload?: unknown },
 ) {
-  return updatePendingOrderStatus(orderNumber, status);
+  return updatePendingOrderStatus(orderNumber, status, meta);
 }
