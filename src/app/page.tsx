@@ -17,10 +17,10 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-stone-50 flex items-center justify-center p-6">
+        <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-6">
           <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-4 border-emerald-900 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-sm font-semibold text-emerald-950">
+            <div className="w-8 h-8 border-4 border-neutral-900 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-sm font-semibold text-black">
               Loading Country Bazaar catalogue...
             </p>
           </div>

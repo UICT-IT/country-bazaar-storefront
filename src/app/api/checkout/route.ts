@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
+import { savePendingOrder } from "@/lib/pending-orders";
 
 const API_ORIGIN = "https://api.ikhokha.com";
 const CREATE_PAYMENT_PATH = "/public-api/v1/api/payment";
@@ -11,11 +12,11 @@ function jsStringEscape(value: string) {
 
 function createIkhokhaSignature(
   pathWithQuery: string,
-  body: string,
+  rawBody: string,
   secret: string,
 ) {
   return createHmac("sha256", secret.trim())
-    .update(jsStringEscape(pathWithQuery + body), "utf8")
+    .update(jsStringEscape(pathWithQuery + rawBody), "utf8")
     .digest("hex");
 }
 
@@ -31,9 +32,18 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { customer, items, total } = body;
 
-    if (!items?.length || !customer?.fullName || !customer?.phone || !total) {
+    const email = String(customer?.email || "").trim();
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    if (
+      !items?.length ||
+      !customer?.fullName?.trim() ||
+      !customer?.phone?.trim() ||
+      !isValidEmail ||
+      !total
+    ) {
       return NextResponse.json(
-        { error: "Missing required order fields" },
+        { error: "Missing or invalid required order fields" },
         { status: 400 },
       );
     }
@@ -61,6 +71,19 @@ export async function POST(req: Request) {
     const orderNumber = `CB-${Date.now().toString().slice(-6)}-${Math.floor(
       Math.random() * 100,
     )}`;
+
+    // Webhook geldiğinde Odoo'ya yazabilmek için siparişi PENDING kaydet
+    await savePendingOrder(orderNumber, {
+      customer: {
+        fullName: String(customer.fullName).trim(),
+        phone: String(customer.phone).trim(),
+        email,
+        address: String(customer.address || "").trim(),
+        notes: customer.notes ? String(customer.notes).trim() : undefined,
+      },
+      items,
+      total: Number(total),
+    });
 
     const ikPayload = {
       entityID: entityId,

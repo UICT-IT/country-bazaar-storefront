@@ -23,7 +23,7 @@ const SLIDES: SlideItem[] = [
     subtitle: 'Build your order list in Rand (R) and generate an instant PDF order slip.',
     ctaText: 'Browse Catalogue',
     targetCategory: 'All',
-    gradientClass: 'from-emerald-950 via-emerald-900 to-stone-900',
+    gradientClass: 'from-black via-neutral-900 to-neutral-900',
   },
   {
     id: 2,
@@ -33,7 +33,7 @@ const SLIDES: SlideItem[] = [
     subtitle: 'Hand-picked market selections ready for fast basket & slip preparation.',
     ctaText: 'Explore Food',
     targetCategory: 'Food',
-    gradientClass: 'from-red-950 via-red-900 to-stone-900',
+    gradientClass: 'from-red-950 via-red-900 to-neutral-900',
   },
   {
     id: 3,
@@ -43,7 +43,7 @@ const SLIDES: SlideItem[] = [
     subtitle: 'Seamless no-payment ordering with instant email & PDF summary.',
     ctaText: 'View All Goods',
     targetCategory: 'All',
-    gradientClass: 'from-stone-900 via-emerald-950 to-red-950',
+    gradientClass: 'from-neutral-900 via-black to-red-950',
   },
 ];
 
@@ -89,7 +89,7 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
 
   return (
     <section className="max-w-7xl mx-auto px-4 pt-4 pb-2">
-      <div className="relative h-[260px] sm:h-[360px] md:h-[420px] rounded-2xl overflow-hidden shadow-md border border-stone-200/80 bg-stone-900">
+      <div className="relative h-[260px] sm:h-[360px] md:h-[420px] rounded-2xl overflow-hidden shadow-md border border-neutral-200/80 bg-neutral-900">
         {/* Background Gradient Base */}
         <div
           className={`absolute inset-0 bg-gradient-to-r ${currentSlide.gradientClass} transition-all duration-500`}
@@ -118,7 +118,7 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
           <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold leading-tight drop-shadow-xs">
             {currentSlide.title}
           </h1>
-          <p className="text-xs sm:text-sm md:text-base text-stone-100/90 max-w-lg leading-relaxed">
+          <p className="text-xs sm:text-sm md:text-base text-neutral-100/90 max-w-lg leading-relaxed">
             {currentSlide.subtitle}
           </p>
           <div className="pt-1">
@@ -138,7 +138,7 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
           type="button"
           onClick={prevSlide}
           aria-label="Previous slide"
-          className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-stone-900 shadow-md flex items-center justify-center transition cursor-pointer"
+          className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-neutral-900 shadow-md flex items-center justify-center transition cursor-pointer"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -148,7 +148,7 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
           type="button"
           onClick={nextSlide}
           aria-label="Next slide"
-          className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-stone-900 shadow-md flex items-center justify-center transition cursor-pointer"
+          className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-neutral-900 shadow-md flex items-center justify-center transition cursor-pointer"
         >
           <ChevronRight className="w-5 h-5" />
         </button>

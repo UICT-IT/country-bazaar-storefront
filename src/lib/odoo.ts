@@ -20,6 +20,23 @@ export interface OdooCategory {
   productCount: number;
 }
 
+export interface OdooProductQueryOptions {
+  categoryId?: number;
+  categoryName?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface OdooProductsResult {
+  products: OdooProduct[];
+  categories: OdooCategory[];
+  totalCount: number;
+  hasMore: boolean;
+  source: "odoo" | "fallback";
+  errorMessage?: string;
+}
+
 let rpcCounter = 1;
 
 async function odooRpc(
@@ -55,30 +72,55 @@ async function odooRpc(
   return data.result;
 }
 
-export async function getOdooProducts(): Promise<{
-  products: OdooProduct[];
-  categories: OdooCategory[];
-  source: "odoo" | "fallback";
-  errorMessage?: string;
-}> {
-  await connection();
-
+function getOdooConfig() {
   const url = process.env.ODOO_URL?.trim();
   const db = process.env.ODOO_DB?.trim();
   const username = process.env.ODOO_USERNAME?.trim();
   const apiKey = process.env.ODOO_API_KEY?.trim();
   const companyId = Number(process.env.ODOO_COMPANY_ID || 4);
 
-  if (!url || !db || !username || !apiKey) {
-    const products = getMockProducts();
+  return {
+    url,
+    db,
+    username,
+    apiKey,
+    companyId,
+    isConfigured: Boolean(url && db && username && apiKey),
+  };
+}
+
+export async function queryOdooProducts(
+  options: OdooProductQueryOptions = {},
+): Promise<OdooProductsResult> {
+  const { categoryId, categoryName, search, limit = 60, offset = 0 } = options;
+
+  const safeLimit = Math.max(1, Math.min(limit, 500));
+  const safeOffset = Math.max(0, offset);
+
+  const cfg = getOdooConfig();
+  if (!cfg.isConfigured) {
+    const mock = filterMockProducts(getMockProducts(), {
+      categoryId,
+      categoryName,
+      search,
+    });
+    const paged = mock.slice(safeOffset, safeOffset + safeLimit);
     return {
-      products,
-      categories: buildCategoriesFromProducts(products),
+      products: paged,
+      categories: buildCategoriesFromProducts(mock),
+      totalCount: mock.length,
+      hasMore: safeOffset + paged.length < mock.length,
       source: "fallback",
       errorMessage:
         "Odoo environment variables are incomplete; showing sample market catalogue.",
     };
   }
+
+  const url = cfg.url!;
+  const db = cfg.db!;
+  const username = cfg.username!;
+  const apiKey = cfg.apiKey!;
+  const companyId = cfg.companyId;
 
   try {
     const uid = await odooRpc(url, "common", "authenticate", [
@@ -96,65 +138,97 @@ export async function getOdooProducts(): Promise<{
     const domain: unknown[] = [
       ["sale_ok", "=", true],
       ["active", "=", true],
-      ["is_published", "=", true], // Websitede yayınlanmış ürünler
+      ["is_published", "=", true],
     ];
 
     if (companyId > 0) {
       domain.push(["company_id", "in", [false, companyId]]);
     }
 
-    const records = await odooRpc(url, "object", "execute_kw", [
-      db,
-      uid,
-      apiKey,
-      "product.template",
-      "search_read",
-      [domain],
-      {
-        fields: [
-          "id",
-          "name",
-          "list_price",
-          "categ_id",
-          "public_categ_ids",
-          "website_sequence",
-          "uom_id",
-          "qty_available",
-          "image_256",
-          "barcode",
-        ],
-        order: "website_sequence asc, id asc",
-        limit: 300,
-        context:
-          companyId > 0
-            ? { allowed_company_ids: [companyId], company: companyId }
-            : {},
-      },
-    ]);
-
-    // E-ticaret kategori adlarını tek seferde çek
-    const allPublicCategIds = Array.from(
-      new Set(
-        (records || []).flatMap((item: any) =>
-          Array.isArray(item.public_categ_ids) ? item.public_categ_ids : [],
-        ),
-      ),
-    );
-
-    const publicCategoryMap = new Map<number, string>();
-    if (allPublicCategIds.length > 0) {
-      const publicCategories = await odooRpc(url, "object", "execute_kw", [
+    if (typeof categoryId === "number" && categoryId > 0) {
+      domain.push(["public_categ_ids", "in", [categoryId]]);
+    } else if (categoryName && categoryName !== "All") {
+      const matchedCats = await odooRpc(url, "object", "execute_kw", [
         db,
         uid,
         apiKey,
         "product.public.category",
-        "read",
-        [allPublicCategIds, ["id", "name"]],
+        "search_read",
+        [[["name", "ilike", categoryName]]],
+        { fields: ["id"], limit: 20 },
       ]);
-
-      for (const cat of publicCategories || []) {
-        publicCategoryMap.set(cat.id, cat.name);
+      const ids = (matchedCats || []).map((c: any) => c.id);
+      if (ids.length > 0) {
+        domain.push(["public_categ_ids", "in", ids]);
       }
+    }
+
+    const trimmedSearch = search?.trim();
+    if (trimmedSearch) {
+      domain.push(
+        "|",
+        "|",
+        ["name", "ilike", trimmedSearch],
+        ["barcode", "ilike", trimmedSearch],
+        ["default_code", "ilike", trimmedSearch],
+      );
+    }
+
+    const ctx =
+      companyId > 0
+        ? { allowed_company_ids: [companyId], company: companyId }
+        : {};
+
+    const [totalCount, records, allPublicCategories] = await Promise.all([
+      odooRpc(url, "object", "execute_kw", [
+        db,
+        uid,
+        apiKey,
+        "product.template",
+        "search_count",
+        [domain],
+        { context: ctx },
+      ]),
+      odooRpc(url, "object", "execute_kw", [
+        db,
+        uid,
+        apiKey,
+        "product.template",
+        "search_read",
+        [domain],
+        {
+          fields: [
+            "id",
+            "name",
+            "list_price",
+            "categ_id",
+            "public_categ_ids",
+            "website_sequence",
+            "uom_id",
+            "qty_available",
+            "image_256",
+            "barcode",
+          ],
+          order: "website_sequence asc, id asc",
+          limit: safeLimit,
+          offset: safeOffset,
+          context: ctx,
+        },
+      ]),
+      odooRpc(url, "object", "execute_kw", [
+        db,
+        uid,
+        apiKey,
+        "product.public.category",
+        "search_read",
+        [[]],
+        { fields: ["id", "name"], limit: 500, context: ctx },
+      ]),
+    ]);
+
+    const publicCategoryMap = new Map<number, string>();
+    for (const cat of allPublicCategories || []) {
+      publicCategoryMap.set(cat.id, cat.name);
     }
 
     const mapped: OdooProduct[] = (records || []).map((item: any) => {
@@ -187,21 +261,79 @@ export async function getOdooProducts(): Promise<{
       };
     });
 
+    const categories: OdooCategory[] = (allPublicCategories || [])
+      .map((cat: any) => ({
+        id: Number(cat.id),
+        name: String(cat.name),
+        productCount: mapped.filter((p) =>
+          p.categoryIds.includes(Number(cat.id)),
+        ).length,
+      }))
+      .sort((a: OdooCategory, b: OdooCategory) => a.name.localeCompare(b.name));
+
+    const total = Number(totalCount ?? mapped.length);
+
     return {
       products: mapped,
-      categories: buildCategoriesFromProducts(mapped, publicCategoryMap),
+      categories:
+        categories.length > 0
+          ? categories
+          : buildCategoriesFromProducts(mapped, publicCategoryMap),
+      totalCount: total,
+      hasMore: safeOffset + mapped.length < total,
       source: "odoo",
     };
   } catch (error: any) {
     console.error("Odoo fetch error:", error);
-    const products = getMockProducts();
+    const mock = filterMockProducts(getMockProducts(), {
+      categoryId,
+      categoryName,
+      search,
+    });
+    const paged = mock.slice(safeOffset, safeOffset + safeLimit);
     return {
-      products,
-      categories: buildCategoriesFromProducts(products),
+      products: paged,
+      categories: buildCategoriesFromProducts(mock),
+      totalCount: mock.length,
+      hasMore: safeOffset + paged.length < mock.length,
       source: "fallback",
       errorMessage: error?.message || "Could not reach Odoo catalog.",
     };
   }
+}
+
+export async function getOdooProducts(
+  options: OdooProductQueryOptions = {},
+): Promise<OdooProductsResult> {
+  await connection();
+  return queryOdooProducts({
+    limit: 60,
+    offset: 0,
+    ...options,
+  });
+}
+
+function filterMockProducts(
+  products: OdooProduct[],
+  opts: { categoryId?: number; categoryName?: string; search?: string },
+): OdooProduct[] {
+  let list = products;
+  if (typeof opts.categoryId === "number" && opts.categoryId > 0) {
+    list = list.filter((p) => p.categoryIds.includes(opts.categoryId!));
+  } else if (opts.categoryName && opts.categoryName !== "All") {
+    const target = opts.categoryName.toLowerCase();
+    list = list.filter((p) => p.category.toLowerCase().includes(target));
+  }
+  const q = opts.search?.trim().toLowerCase();
+  if (q) {
+    list = list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q)),
+    );
+  }
+  return list;
 }
 
 function buildCategoriesFromProducts(
@@ -239,7 +371,7 @@ function buildCategoriesFromProducts(
   }
 
   return Array.from(counts.values())
-    .filter((c) => c.count > 0) // Sadece ürünü olan kategoriler
+    .filter((c) => c.count > 0)
     .map(({ id, name, count }) => ({ id, name, productCount: count }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

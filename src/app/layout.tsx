@@ -10,18 +10,18 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Country Bazaar South Africa | Midrand Market",
+  title: "Country Bazaar Online Store",
   description:
     "Fresh groceries, everyday market essentials, and quick order PDF slips in Rand (R) from Country Bazaar Midrand.",
   icons: {
     icon: [
       {
-        url: "/images/country-bazaar-logo.jpeg",
-        type: "image/jpeg",
+        url: "/images/logo-header.png",
+        type: "image/png",
       },
     ],
-    shortcut: "/images/country-bazaar-logo.jpeg",
-    apple: "/images/country-bazaar-logo.jpeg",
+    shortcut: "/images/logo-header.png",
+    apple: "/images/logo-header.png",
   },
 };
 

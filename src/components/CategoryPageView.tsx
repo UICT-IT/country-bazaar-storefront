@@ -109,40 +109,40 @@ export default function CategoryPageView({
     >
       {/* Breadcrumb & Başlık */}
       <div className="space-y-1.5">
-        <nav className="flex items-center gap-1.5 text-xs text-stone-500">
+        <nav className="flex items-center gap-1.5 text-xs text-neutral-500">
           <button
             type="button"
             onClick={() => onSelectCategory("All")}
-            className="hover:text-amber-600 font-medium transition cursor-pointer"
+            className="hover:text-black font-medium transition cursor-pointer"
           >
             Home
           </button>
-          <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
           <button
             type="button"
             onClick={() => setActiveSubFocus("")}
             className={`transition cursor-pointer ${
               activeSubFocus
-                ? "hover:text-amber-600 font-medium"
-                : "text-stone-900 font-semibold"
+                ? "hover:text-black font-medium"
+                : "text-black font-semibold"
             }`}
           >
             {selectedCategory}
           </button>
           {activeSubFocus && (
             <>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-              <span className="text-stone-900 font-semibold">
-                {activeSubFocus}
-              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+              <span className="text-black font-semibold">{activeSubFocus}</span>
             </>
           )}
         </nav>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-emerald-950 tracking-tight">
-          {activeSubFocus ? `${selectedCategory} — ${activeSubFocus}` : selectedCategory}
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
+          {activeSubFocus
+            ? `${selectedCategory} — ${activeSubFocus}`
+            : selectedCategory}
         </h1>
-        <span className="block w-10 h-1 bg-amber-500 rounded-full" />
+        <span className="block w-10 h-1 bg-black rounded-full" />
       </div>
 
       {/* Sol Sidebar + Sağ Ürün Alanı */}
@@ -150,15 +150,15 @@ export default function CategoryPageView({
         {/* SOL PANEL */}
         <aside className="space-y-5 lg:sticky lg:top-24">
           {/* Aktif Filtreler */}
-          <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-3 shadow-2xs">
-            <h2 className="text-sm font-bold text-amber-600">Filters</h2>
+          <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3 shadow-2xs">
+            <h2 className="text-sm font-bold text-black">Filters</h2>
 
             <div className="flex flex-wrap gap-2">
               {inStockOnly && (
                 <button
                   type="button"
                   onClick={() => setInStockOnly(false)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-xs font-medium text-black cursor-pointer"
                 >
                   <span>In Stock</span>
                   <X className="w-3 h-3" />
@@ -168,9 +168,11 @@ export default function CategoryPageView({
                 <button
                   type="button"
                   onClick={() => setActiveSubFocus("")}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-xs font-medium text-amber-900 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 border border-neutral-300 text-xs font-medium text-black cursor-pointer"
                 >
-                  <span className="truncate max-w-[150px]">{activeSubFocus}</span>
+                  <span className="truncate max-w-[150px]">
+                    {activeSubFocus}
+                  </span>
                   <X className="w-3 h-3" />
                 </button>
               )}
@@ -178,14 +180,16 @@ export default function CategoryPageView({
                 <button
                   type="button"
                   onClick={onClearSearch}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-xs font-medium text-black cursor-pointer"
                 >
-                  <span className="truncate max-w-[140px]">Search: {search}</span>
+                  <span className="truncate max-w-[140px]">
+                    Search: {search}
+                  </span>
                   <X className="w-3 h-3" />
                 </button>
               )}
               {!inStockOnly && !activeSubFocus && search.trim() === "" && (
-                <span className="text-xs text-stone-400">
+                <span className="text-xs text-neutral-400">
                   Showing all items in category
                 </span>
               )}
@@ -198,7 +202,7 @@ export default function CategoryPageView({
               <button
                 type="button"
                 onClick={handleClearAll}
-                className="w-full py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition cursor-pointer"
+                className="w-full py-1.5 rounded-lg border border-black bg-white hover:bg-neutral-100 text-black text-xs font-bold transition cursor-pointer"
               >
                 Clear All
               </button>
@@ -206,19 +210,19 @@ export default function CategoryPageView({
           </div>
 
           {/* Kategoriler & Seçili Kategori Altındaki Ürünler */}
-          <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-3 shadow-2xs">
+          <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3 shadow-2xs">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-amber-600">Categories</h2>
+              <h2 className="text-sm font-bold text-black">Categories</h2>
               <button
                 type="button"
                 onClick={() => onSelectCategory("All")}
-                className="text-[11px] font-semibold text-stone-500 hover:text-amber-600 transition cursor-pointer"
+                className="text-[11px] font-semibold text-neutral-500 hover:text-black transition cursor-pointer"
               >
                 All Categories
               </button>
             </div>
 
-            <div className="divide-y divide-stone-100">
+            <div className="divide-y divide-neutral-100">
               {sidebarCategories.map((cat) => {
                 const isSelected =
                   cat.toLowerCase() === selectedCategory.toLowerCase();
@@ -233,8 +237,8 @@ export default function CategoryPageView({
                     <div
                       className={`flex items-center justify-between rounded-lg px-2.5 py-2 transition ${
                         isSelected
-                          ? "bg-amber-500/15 text-emerald-950 ring-1 ring-amber-400/60"
-                          : "hover:bg-stone-50 text-stone-700"
+                          ? "bg-black text-white"
+                          : "hover:bg-neutral-50 text-neutral-800"
                       }`}
                     >
                       <button
@@ -254,10 +258,12 @@ export default function CategoryPageView({
                       <button
                         type="button"
                         aria-label={isExpanded ? "Collapse" : "Expand"}
-                        onClick={() =>
-                          setExpandedCat(isExpanded ? "" : cat)
-                        }
-                        className="w-6 h-6 rounded-md hover:bg-stone-200/70 flex items-center justify-center text-stone-600 cursor-pointer shrink-0"
+                        onClick={() => setExpandedCat(isExpanded ? "" : cat)}
+                        className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer shrink-0 ${
+                          isSelected
+                            ? "hover:bg-white/15 text-white"
+                            : "hover:bg-neutral-200/70 text-neutral-700"
+                        }`}
                       >
                         {isExpanded ? (
                           <Minus className="w-3.5 h-3.5" />
@@ -268,7 +274,7 @@ export default function CategoryPageView({
                     </div>
 
                     {isExpanded && catItems.length > 0 && (
-                      <ul className="mt-1.5 ml-2.5 pl-2.5 border-l-2 border-amber-400/80 space-y-1 max-h-60 overflow-y-auto pr-1">
+                      <ul className="mt-1.5 ml-2.5 pl-2.5 border-l-2 border-black space-y-1 max-h-60 overflow-y-auto pr-1">
                         {catItems.slice(0, 14).map((item) => {
                           const isFocused =
                             isSelected &&
@@ -282,14 +288,12 @@ export default function CategoryPageView({
                                   if (!isSelected) {
                                     onSelectCategory(cat);
                                   }
-                                  setActiveSubFocus(
-                                    isFocused ? "" : item.name,
-                                  );
+                                  setActiveSubFocus(isFocused ? "" : item.name);
                                 }}
                                 className={`w-full text-left text-[11px] py-1 px-1.5 rounded truncate transition cursor-pointer ${
                                   isFocused
-                                    ? "bg-emerald-950 text-amber-300 font-bold"
-                                    : "text-stone-600 hover:bg-amber-50 hover:text-stone-950"
+                                    ? "bg-black text-white font-bold"
+                                    : "text-neutral-600 hover:bg-neutral-100 hover:text-black"
                                 }`}
                               >
                                 {item.name}
@@ -298,7 +302,7 @@ export default function CategoryPageView({
                           );
                         })}
                         {catItems.length > 14 && (
-                          <li className="text-[10px] font-semibold text-stone-400 pt-0.5 pl-1.5">
+                          <li className="text-[10px] font-semibold text-neutral-400 pt-0.5 pl-1.5">
                             +{catItems.length - 14} more in {cat}
                           </li>
                         )}
@@ -316,7 +320,7 @@ export default function CategoryPageView({
           {/* Öne Çıkanlar */}
           {featuredProducts.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-center text-lg sm:text-xl font-extrabold text-emerald-950 tracking-tight">
+              <h2 className="text-center text-lg sm:text-xl font-extrabold text-black tracking-tight">
                 Featured in {selectedCategory}
               </h2>
 
@@ -326,11 +330,11 @@ export default function CategoryPageView({
                   return (
                     <div
                       key={`top-${product.id}`}
-                      className="bg-white rounded-2xl border border-stone-200/90 hover:border-amber-500 p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
+                      className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
                     >
                       <div>
-                        <div className="relative h-32 sm:h-36 rounded-xl bg-stone-50 border border-stone-100 flex items-center justify-center overflow-hidden mb-2.5">
-                          <span className="absolute top-2 left-2 bg-amber-500 text-stone-950 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                        <div className="relative h-32 sm:h-36 rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-2.5">
+                          <span className="absolute top-2 left-2 bg-black text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
                             TOP PICK
                           </span>
                           {product.imageUrl ? (
@@ -340,21 +344,21 @@ export default function CategoryPageView({
                               className="w-full h-full object-contain p-2"
                             />
                           ) : (
-                            <ShoppingBasket className="w-7 h-7 text-stone-300" />
+                            <ShoppingBasket className="w-7 h-7 text-neutral-300" />
                           )}
                         </div>
-                        <h3 className="text-xs font-semibold text-stone-900 line-clamp-2 min-h-[2.2rem] leading-snug">
+                        <h3 className="text-xs font-semibold text-black line-clamp-2 min-h-[2.2rem] leading-snug">
                           {product.name}
                         </h3>
                       </div>
 
                       <div className="pt-2.5 mt-2.5 space-y-2">
-                        <div className="bg-amber-400 text-stone-950 font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
+                        <div className="bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
                           R {product.price.toFixed(2)}
                         </div>
 
                         {qtyInCart > 0 ? (
-                          <div className="flex items-center justify-between bg-emerald-950 text-white rounded-xl px-2 py-1">
+                          <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1">
                             <button
                               type="button"
                               onClick={() => onUpdateQty(product.id, -1)}
@@ -368,7 +372,7 @@ export default function CategoryPageView({
                             <button
                               type="button"
                               onClick={() => onUpdateQty(product.id, 1)}
-                              className="w-6 h-6 rounded-md bg-amber-500 hover:bg-amber-400 text-stone-950 flex items-center justify-center cursor-pointer"
+                              className="w-6 h-6 rounded-md bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -377,7 +381,7 @@ export default function CategoryPageView({
                           <button
                             type="button"
                             onClick={() => onUpdateQty(product.id, 1)}
-                            className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition cursor-pointer"
+                            className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs transition cursor-pointer"
                           >
                             Add to Basket
                           </button>
@@ -391,18 +395,18 @@ export default function CategoryPageView({
           )}
 
           {/* Stok & Sıralama Çubuğu */}
-          <div className="bg-white rounded-xl border border-stone-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="bg-white rounded-xl border border-neutral-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => setInStockOnly((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-stone-800 cursor-pointer"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-black cursor-pointer"
               >
                 <span
                   className={`w-4 h-4 rounded flex items-center justify-center border transition ${
                     inStockOnly
-                      ? "bg-amber-500 border-amber-500 text-stone-950"
-                      : "border-stone-300 bg-white"
+                      ? "bg-black border-black text-white"
+                      : "border-neutral-300 bg-white"
                   }`}
                 >
                   {inStockOnly && <Check className="w-3 h-3 stroke-[3]" />}
@@ -410,17 +414,17 @@ export default function CategoryPageView({
                 <span>In Stock</span>
               </button>
 
-              <span className="text-xs text-stone-500 tabular-nums">
+              <span className="text-xs text-neutral-500 tabular-nums">
                 {sortedProducts.length} items
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <ArrowUpDown className="w-3.5 h-3.5 text-stone-400" />
+              <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="text-xs font-semibold text-stone-800 bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer"
+                className="text-xs font-semibold text-black bg-neutral-50 border border-neutral-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-black cursor-pointer"
               >
                 <option value="featured">Smart Sort</option>
                 <option value="price_asc">Price: Low to High</option>
@@ -438,10 +442,10 @@ export default function CategoryPageView({
                 return (
                   <div
                     key={product.id}
-                    className="bg-white rounded-2xl border border-stone-200/90 hover:border-amber-500 p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
+                    className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
                   >
                     <div>
-                      <div className="h-36 w-full rounded-xl bg-stone-50 border border-stone-100 flex items-center justify-center overflow-hidden mb-3">
+                      <div className="h-36 w-full rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-3">
                         {product.imageUrl ? (
                           <img
                             src={product.imageUrl}
@@ -449,7 +453,7 @@ export default function CategoryPageView({
                             className="w-full h-full object-contain p-2"
                           />
                         ) : (
-                          <div className="flex flex-col items-center justify-center text-stone-400 gap-1">
+                          <div className="flex flex-col items-center justify-center text-neutral-400 gap-1">
                             <Search className="w-6 h-6 stroke-[1.6]" />
                             <span className="text-[11px] font-bold uppercase">
                               {product.name.slice(0, 2)}
@@ -458,21 +462,21 @@ export default function CategoryPageView({
                         )}
                       </div>
 
-                      <h3 className="text-xs sm:text-sm font-semibold text-stone-900 line-clamp-2 min-h-[2.5rem] leading-snug">
+                      <h3 className="text-xs sm:text-sm font-semibold text-black line-clamp-2 min-h-[2.5rem] leading-snug">
                         {product.name}
                       </h3>
-                      <p className="text-[11px] text-stone-500 mt-1">
+                      <p className="text-[11px] text-neutral-500 mt-1">
                         Unit: {product.unit}
                       </p>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-stone-100 space-y-2">
-                      <span className="block bg-amber-400 text-stone-950 font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
+                    <div className="pt-3 mt-3 border-t border-neutral-100 space-y-2">
+                      <span className="block bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
                         R {product.price.toFixed(2)}
                       </span>
 
                       {qtyInCart > 0 ? (
-                        <div className="flex items-center justify-between bg-emerald-950 text-white rounded-xl px-2 py-1.5">
+                        <div className="flex items-center justify-between bg-black text-white rounded-xl px-2 py-1.5">
                           <button
                             type="button"
                             onClick={() => onUpdateQty(product.id, -1)}
@@ -486,7 +490,7 @@ export default function CategoryPageView({
                           <button
                             type="button"
                             onClick={() => onUpdateQty(product.id, 1)}
-                            className="w-7 h-7 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 flex items-center justify-center cursor-pointer"
+                            className="w-7 h-7 rounded-lg bg-white text-black hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -495,7 +499,7 @@ export default function CategoryPageView({
                         <button
                           type="button"
                           onClick={() => onUpdateQty(product.id, 1)}
-                          className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          className="w-full py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Add to Basket</span>
@@ -507,14 +511,14 @@ export default function CategoryPageView({
               })}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center space-y-3">
-              <p className="text-sm font-bold text-stone-800">
+            <div className="bg-white rounded-2xl border border-neutral-200 p-10 text-center space-y-3">
+              <p className="text-sm font-bold text-black">
                 No products matched in {selectedCategory}.
               </p>
               <button
                 type="button"
                 onClick={handleClearAll}
-                className="bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
+                className="bg-black hover:bg-neutral-800 text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
               >
                 Reset Filters
               </button>

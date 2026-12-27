@@ -7,7 +7,6 @@ import {
   Headphones,
   Store,
   MapPin,
-  FileText,
   ChevronDown,
   Plus,
 } from "lucide-react";
@@ -36,7 +35,6 @@ export default function SiteHeader({
   totalCount,
   totalAmount,
   onOpenCart,
-  onOpenCheckout,
 }: SiteHeaderProps) {
   const [logoError, setLogoError] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -105,49 +103,49 @@ export default function SiteHeader({
     <header
       className={`sticky top-0 z-40 transition-all duration-200 ${
         isScrolled
-          ? "bg-white/95 backdrop-blur-md shadow-md border-b border-amber-200/80"
-          : "bg-white shadow-2xs border-b border-stone-200/90"
+          ? "bg-white/95 backdrop-blur-md shadow-md border-b border-neutral-200"
+          : "bg-white shadow-2xs border-b border-neutral-200"
       }`}
     >
       {/* Top Utility Bar (Collapses smoothly when scrolling down) */}
       {!isScrolled && (
-        <div className="bg-amber-50/70 border-b border-dashed border-amber-200/80 text-[12px] text-slate-900">
+        <div className="bg-neutral-50 border-b border-dashed border-neutral-200 text-[12px] text-black">
           <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center flex-wrap gap-4 sm:gap-6">
               <a
                 href="tel:+27835835600"
-                className="inline-flex items-center gap-1.5 hover:text-amber-700 transition font-medium"
+                className="inline-flex items-center gap-1.5 hover:text-neutral-600 transition font-medium"
               >
-                <Headphones className="w-3.5 h-3.5 text-amber-600" />
+                <Headphones className="w-3.5 h-3.5 text-black" />
                 <span>Customer Care: +27 83 583 5600</span>
               </a>
-              <span className="hidden sm:inline text-amber-300">|</span>
+              <span className="hidden sm:inline text-neutral-300">|</span>
               <button
                 type="button"
                 onClick={() => {
                   onSelectCategory("All");
                   setIsDropdownOpen(false);
                 }}
-                className="inline-flex items-center gap-1.5 hover:text-amber-700 transition font-medium cursor-pointer"
+                className="inline-flex items-center gap-1.5 hover:text-neutral-600 transition font-medium cursor-pointer"
               >
-                <Store className="w-3.5 h-3.5 text-emerald-900" />
+                <Store className="w-3.5 h-3.5 text-black" />
                 <span>Country Bazaar Midrand</span>
               </button>
-              <span className="hidden md:inline text-amber-300">|</span>
-              <span className="hidden md:inline-flex items-center gap-1.5 text-stone-600">
-                <MapPin className="w-3.5 h-3.5 text-amber-600" />
+              <span className="hidden md:inline text-neutral-300">|</span>
+              <span className="hidden md:inline-flex items-center gap-1.5 text-neutral-600">
+                <MapPin className="w-3.5 h-3.5 text-black" />
                 <span>Midrand, South Africa</span>
               </span>
             </div>
 
             {/* Right Social Links */}
-            <div className="flex items-center gap-3 text-slate-500">
+            <div className="flex items-center gap-3 text-neutral-600">
               <a
                 href="https://www.instagram.com/countrybazaarsouthafrica/"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Instagram"
-                className="hover:text-amber-600 transition"
+                className="hover:text-black transition"
               >
                 <svg
                   className="w-4 h-4 fill-current"
@@ -163,7 +161,7 @@ export default function SiteHeader({
       )}
 
       {/* Main Logo + Search + Action Buttons Row */}
-      <div className="max-w-7xl mx-auto px-4 py-2.5 sm:py-3 flex items-center justify-between gap-4 sm:gap-6">
+      <div className="max-w-7xl mx-auto px-4 py-2 sm:py-2.5 flex items-center justify-between gap-4 sm:gap-6">
         {/* Logo */}
         <button
           type="button"
@@ -179,20 +177,20 @@ export default function SiteHeader({
               src="/images/country-bazaar-logo.jpeg"
               alt="Country Bazaar"
               onError={() => setLogoError(true)}
-              className={`w-auto max-w-[220px] object-contain rounded-lg transition-all duration-200 ${
-                isScrolled ? "h-12 sm:h-14" : "h-16 sm:h-20 md:h-[84px]"
+              className={`w-auto max-w-[300px] sm:max-w-[360px] md:max-w-[400px] object-contain rounded-lg transition-all duration-200 ${
+                isScrolled ? "h-14 sm:h-16" : "h-20 sm:h-24 md:h-[104px]"
               }`}
             />
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="w-11 h-11 rounded-xl bg-amber-500 text-stone-950 flex items-center justify-center font-extrabold text-lg shadow-2xs">
+              <div className="w-12 h-12 rounded-xl bg-black text-white flex items-center justify-center font-extrabold text-lg shadow-2xs">
                 CB
               </div>
               <div>
-                <span className="block text-lg font-extrabold tracking-tight text-emerald-950 leading-none">
+                <span className="block text-xl font-extrabold tracking-tight text-black leading-none">
                   COUNTRY BAZAAR
                 </span>
-                <span className="block text-[10px] font-bold text-amber-600 uppercase tracking-wider mt-0.5">
+                <span className="block text-[10px] font-bold text-neutral-600 uppercase tracking-wider mt-0.5">
                   Midrand Market
                 </span>
               </div>
@@ -213,7 +211,7 @@ export default function SiteHeader({
                   setIsDropdownOpen(true);
                 }}
                 placeholder="Type the product or keyword you are looking for..."
-                className="w-full pl-4 pr-14 py-2.5 bg-white border border-stone-300 border-r-0 rounded-l-lg text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-amber-500 transition"
+                className="w-full pl-4 pr-14 py-2.5 bg-white border border-neutral-300 border-r-0 rounded-l-lg text-sm text-black placeholder:text-neutral-400 focus:outline-none focus:border-black transition"
               />
               {search && (
                 <button
@@ -222,7 +220,7 @@ export default function SiteHeader({
                     onSearchChange("");
                     setIsDropdownOpen(false);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400 hover:text-black cursor-pointer"
                 >
                   Clear
                 </button>
@@ -230,7 +228,7 @@ export default function SiteHeader({
             </div>
             <button
               type="submit"
-              className="bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs sm:text-sm px-5 py-2.5 rounded-r-lg border border-amber-500 hover:border-amber-600 inline-flex items-center gap-2 transition cursor-pointer shrink-0 shadow-2xs"
+              className="bg-black hover:bg-neutral-800 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-r-lg border border-black hover:border-neutral-800 inline-flex items-center gap-2 transition cursor-pointer shrink-0 shadow-2xs"
             >
               <Search className="w-4 h-4" />
               <span>SEARCH</span>
@@ -239,21 +237,21 @@ export default function SiteHeader({
 
           {/* Dropdown Panel */}
           {isDropdownOpen && query.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl border border-amber-200/80 shadow-2xl z-50 p-3.5 space-y-3">
+            <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl border border-neutral-200 shadow-2xl z-50 p-3.5 space-y-3">
               {previewProducts.length > 0 ? (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-0.5">
                     {previewProducts.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-2.5 p-2 rounded-xl border border-stone-200/80 hover:border-amber-500 bg-white transition"
+                        className="flex items-center justify-between gap-2.5 p-2 rounded-xl border border-neutral-200 hover:border-black bg-white transition"
                       >
                         <button
                           type="button"
                           onClick={scrollToGrid}
                           className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                         >
-                          <div className="w-12 h-12 rounded-lg bg-stone-100 shrink-0 flex items-center justify-center overflow-hidden">
+                          <div className="w-12 h-12 rounded-lg bg-neutral-100 shrink-0 flex items-center justify-center overflow-hidden">
                             {item.imageUrl ? (
                               <img
                                 src={item.imageUrl}
@@ -261,16 +259,16 @@ export default function SiteHeader({
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="text-xs font-extrabold text-emerald-900/40">
+                              <span className="text-xs font-extrabold text-neutral-500">
                                 {item.name.slice(0, 2).toUpperCase()}
                               </span>
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-stone-900 line-clamp-2 leading-snug">
+                            <p className="text-xs font-semibold text-black line-clamp-2 leading-snug">
                               {item.name}
                             </p>
-                            <span className="inline-block mt-1 bg-amber-400 text-stone-950 font-extrabold text-xs px-2 py-0.5 rounded-md tabular-nums">
+                            <span className="inline-block mt-1 bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs px-2 py-0.5 rounded-md tabular-nums">
                               R {item.price.toFixed(2)}
                             </span>
                           </div>
@@ -280,7 +278,7 @@ export default function SiteHeader({
                           type="button"
                           title="Add to basket"
                           onClick={() => onAddToCart(item.id, 1)}
-                          className="w-8 h-8 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white flex items-center justify-center shrink-0 transition cursor-pointer"
+                          className="w-8 h-8 rounded-lg bg-black hover:bg-neutral-800 text-white flex items-center justify-center shrink-0 transition cursor-pointer"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -291,20 +289,20 @@ export default function SiteHeader({
                   <button
                     type="button"
                     onClick={scrollToGrid}
-                    className="w-full py-2 rounded-lg border border-amber-500 text-amber-900 bg-amber-50/60 hover:bg-amber-500 hover:text-stone-950 font-bold text-xs transition cursor-pointer"
+                    className="w-full py-2 rounded-lg border border-black text-black bg-white hover:bg-black hover:text-white font-bold text-xs transition cursor-pointer"
                   >
                     Show All ({matchingProducts.length})
                   </button>
                 </>
               ) : (
-                <p className="text-xs text-stone-500 py-4 text-center">
+                <p className="text-xs text-neutral-500 py-4 text-center">
                   No matching products found for &ldquo;{search}&rdquo;.
                 </p>
               )}
 
               {matchingCategories.length > 0 && (
-                <div className="pt-2.5 border-t border-stone-100">
-                  <p className="text-xs font-extrabold text-stone-800 mb-1.5">
+                <div className="pt-2.5 border-t border-neutral-100">
+                  <p className="text-xs font-extrabold text-black mb-1.5">
                     Categories
                   </p>
                   <div className="flex flex-col gap-1">
@@ -316,7 +314,7 @@ export default function SiteHeader({
                           onSelectCategory(cat);
                           scrollToGrid();
                         }}
-                        className="text-left text-xs text-stone-600 hover:text-amber-700 font-medium py-0.5 transition cursor-pointer"
+                        className="text-left text-xs text-neutral-600 hover:text-black font-medium py-0.5 transition cursor-pointer"
                       >
                         Country Bazaar &gt; {cat}
                       </button>
@@ -328,24 +326,24 @@ export default function SiteHeader({
           )}
         </div>
 
-        {/* Right Action Buttons: Order PDF & Basket */}
+        {/* Right Action Buttons: Basket */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-amber-300 hover:border-amber-500 bg-white text-xs sm:text-sm font-semibold text-stone-900 transition cursor-pointer"
+            className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-neutral-300 hover:border-black bg-white text-xs sm:text-sm font-semibold text-black transition cursor-pointer"
           >
-            <ShoppingBasket className="w-4 h-4 text-amber-600" />
+            <ShoppingBasket className="w-4 h-4 text-black" />
             <span className="hidden sm:inline">My Basket</span>
-            <span className="bg-amber-500 text-stone-950 text-xs font-extrabold px-2 py-0.5 rounded-full tabular-nums">
+            <span className="bg-black text-white text-xs font-extrabold px-2 py-0.5 rounded-full tabular-nums">
               {totalCount}
             </span>
             {totalCount > 0 && (
-              <span className="hidden xl:inline font-extrabold text-emerald-950 tabular-nums">
+              <span className="hidden xl:inline font-extrabold text-black tabular-nums">
                 R {totalAmount.toFixed(2)}
               </span>
             )}
-            <ChevronDown className="w-3.5 h-3.5 text-stone-500" />
+            <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
           </button>
         </div>
       </div>
