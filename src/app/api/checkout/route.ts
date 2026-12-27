@@ -111,6 +111,13 @@ export async function POST(req: Request) {
       appSecret,
     );
 
+    console.log("[checkout] ikhokha paylink", {
+      orderNumber,
+      appUrl,
+      callbackUrl: ikPayload.urls.callbackUrl,
+      mode: ikPayload.mode,
+    });
+
     const ikRes = await fetch(url, {
       method: "POST",
       headers: {
