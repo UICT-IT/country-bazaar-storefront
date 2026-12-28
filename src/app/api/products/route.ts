@@ -3,7 +3,7 @@ import { getCachedProducts } from "@/lib/products-json";
 
 export async function GET(req: NextRequest) {
   try {
-    const searchParams = req.nextUrl.searchParams;
+    const { searchParams } = new URL(req.url);
     const rawCategory = (searchParams.get("category") || "All").trim();
     const q = (searchParams.get("q") || "").trim().toLowerCase();
 
