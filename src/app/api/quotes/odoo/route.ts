@@ -1,11 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 
+interface QuoteItemInput {
+  id?: number;
+  name?: string;
+  quantity?: number;
+  price?: number;
+}
+
 interface QuoteRequestBody {
   orderRef?: string;
   customerName?: string;
   email?: string;
   phone?: string;
   note?: string;
+  items?: QuoteItemInput[];
+  fulfillment?: {
+    mode?: "delivery" | "pickup";
+    storeName?: string;
+    distanceBand?: string;
+    estimatedWeightKg?: number;
+    address?: string;
+  };
 }
 
 async function odooJsonRpc<T>(
@@ -53,14 +68,40 @@ export async function POST(req: NextRequest) {
 
     const url = process.env.ODOO_URL?.replace(/\/+$/, "");
     const db = process.env.ODOO_DB;
-    const uid = Number(process.env.ODOO_UID);
+    const username = process.env.ODOO_USERNAME;
     const apiKey = process.env.ODOO_API_KEY;
+    const companyIdRaw = process.env.ODOO_COMPANY_ID;
+    const companyId = companyIdRaw ? Number(companyIdRaw) : undefined;
 
-    if (!url || !db || !Number.isFinite(uid) || !apiKey) {
+    if (!url || !db || !apiKey) {
       return NextResponse.json(
         { error: "Odoo environment variables are not configured." },
         { status: 500 },
       );
+    }
+
+    // ODOO_UID varsa onu kullan; yoksa ODOO_USERNAME + ODOO_API_KEY ile authenticate et
+    let uid = Number(process.env.ODOO_UID);
+    if (!Number.isFinite(uid) || uid <= 0) {
+      if (!username) {
+        return NextResponse.json(
+          { error: "ODOO_UID or ODOO_USERNAME is required." },
+          { status: 500 },
+        );
+      }
+      const authResult = await odooJsonRpc<number | false>(
+        url,
+        "common",
+        "authenticate",
+        [db, username, apiKey, {}],
+      );
+      if (!authResult || typeof authResult !== "number") {
+        return NextResponse.json(
+          { error: "Odoo authentication failed." },
+          { status: 401 },
+        );
+      }
+      uid = authResult;
     }
 
     const rpc = <T>(model: string, method: string, args: unknown[]) =>
@@ -85,11 +126,30 @@ export async function POST(req: NextRequest) {
           name: customerName,
           email,
           ...(phone ? { phone } : {}),
+          ...(companyId && Number.isFinite(companyId)
+            ? { company_id: companyId }
+            : {}),
         },
       ]);
     }
 
-    // 2. Sadece draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
+    // 2. Sepet kalemleri varsa sale.order.line olarak hazırla
+    const orderLines = Array.isArray(body.items)
+      ? body.items
+          .filter((item) => item && Number(item.quantity) > 0)
+          .map((item) => [
+            0,
+            0,
+            {
+              ...(Number(item.id) > 0 ? { product_id: Number(item.id) } : {}),
+              name: (item.name || "Product").trim(),
+              product_uom_qty: Number(item.quantity),
+              price_unit: Number(item.price) || 0,
+            },
+          ])
+      : [];
+
+    // 3. Sadece draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
     const originParts = ["Storefront Quote"];
     if (orderRef) originParts.push(`Ref: ${orderRef}`);
 
@@ -98,6 +158,10 @@ export async function POST(req: NextRequest) {
         partner_id: partnerId,
         origin: originParts.join(" | "),
         note: note || undefined,
+        ...(companyId && Number.isFinite(companyId)
+          ? { company_id: companyId }
+          : {}),
+        ...(orderLines.length > 0 ? { order_line: orderLines } : {}),
       },
     ]);
 
