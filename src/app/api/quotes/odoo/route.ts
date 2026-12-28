@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const dynamic = "force-dynamic";
-
 interface QuoteItemInput {
   id?: number;
   name?: string;
@@ -123,7 +121,6 @@ export async function POST(req: NextRequest) {
         args,
       ]);
 
-    // 1. Partner bul veya oluştur
     const existingPartners = await rpc<number[]>("res.partner", "search", [
       [["email", "=ilike", email]],
     ]);
@@ -139,7 +136,6 @@ export async function POST(req: NextRequest) {
       ]);
     }
 
-    // 2. Gelen ürün ID'lerinin hangileri Odoo'da product.product olarak var kontrol et
     const candidateIds = Array.from(
       new Set(
         (Array.isArray(body.items) ? body.items : [])
@@ -183,7 +179,6 @@ export async function POST(req: NextRequest) {
     const originParts = ["Storefront Quote"];
     if (orderRef) originParts.push(`Ref: ${orderRef}`);
 
-    // 3. Draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
     const baseOrderVals: Record<string, unknown> = {
       partner_id: partnerId,
       origin: originParts.join(" | "),
@@ -200,7 +195,6 @@ export async function POST(req: NextRequest) {
         },
       ]);
     } catch {
-      // Multi-company kuralına takılırsa company_id olmadan dene
       quoteId = await rpc<number>("sale.order", "create", [baseOrderVals]);
     }
 
