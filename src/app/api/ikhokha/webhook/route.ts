@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createOdooOrderAndNotify } from "@/lib/odoo-order";
+import { markOdooOrderPaid } from "@/lib/odoo-payment";
 import { getPendingOrder, markOrderStatus } from "@/lib/pending-orders";
 
 const CALLBACK_PATH = "/api/ikhokha/webhook";
@@ -70,7 +71,10 @@ function verifyWebhookSignature(
     for (const p of paths) {
       candidates.push(
         { name: `path_without_text:${p}`, msg: p + withoutTextJson },
-        { name: `path_escaped_without_text:${p}`, msg: jsStringEscape(p + withoutTextJson) },
+        {
+          name: `path_escaped_without_text:${p}`,
+          msg: jsStringEscape(p + withoutTextJson),
+        },
         { name: `path_full_json:${p}`, msg: p + fullJson },
         { name: `path_raw:${p}`, msg: p + rawBody },
         { name: `path_escaped_raw:${p}`, msg: jsStringEscape(p + rawBody) },
@@ -133,7 +137,9 @@ export async function POST(req: Request) {
       console.warn("[ikhokha-webhook] 401 invalid signature", {
         hasSecret: Boolean(secret),
         hasExpectedAppId: Boolean(expectedAppId),
-        appIdMatch: expectedAppId ? appId?.trim() === expectedAppId.trim() : null,
+        appIdMatch: expectedAppId
+          ? appId?.trim() === expectedAppId.trim()
+          : null,
         hasSign: Boolean(sign),
         signLen: sign?.trim().length ?? 0,
         hasTextField: Boolean(event && "text" in event),
@@ -192,27 +198,52 @@ export async function POST(req: Request) {
       );
     }
 
+    const items = Array.isArray(pending.items) ? pending.items : [];
+    const customer = (pending.customer || {}) as {
+      fullName?: string;
+      name?: string;
+      email?: string;
+      phone?: string;
+    };
+
     if (pending.status === "FULFILLED" && pending.odooOrderId) {
+      const paymentSync = await markOdooOrderPaid({
+        orderNumber,
+        paymentRef: paymentRef || orderNumber,
+        amount: Number(pending.total) || 0,
+        currency: "ZAR",
+        customerName: customer.fullName || customer.name || "",
+        customerEmail: customer.email || "",
+        customerPhone: customer.phone || "",
+        items: items as Array<{
+          id?: number;
+          name: string;
+          quantity: number;
+          price: number;
+        }>,
+        note: `Paid via iKhokha (${orderNumber})`,
+      });
+
       return NextResponse.json({
         success: true,
         duplicate: true,
         orderNumber,
         odooOrderId: pending.odooOrderId,
+        odooPaymentSynced: paymentSync.ok,
       });
     }
 
-    const basePayload =
-      pending.payload && typeof pending.payload === "object"
-        ? (pending.payload as Partial<OrderPayload>)
-        : {};
-
-    const items = Array.isArray(pending.items) ? pending.items : [];
     if (items.length === 0) {
       return NextResponse.json(
         { error: "Pending order has no items" },
         { status: 422 },
       );
     }
+
+    const basePayload =
+      pending.payload && typeof pending.payload === "object"
+        ? (pending.payload as Partial<OrderPayload>)
+        : {};
 
     const { saleOrderId, alreadyExists } = await createOdooOrderAndNotify({
       ...basePayload,
@@ -234,12 +265,38 @@ export async function POST(req: Request) {
       odooOrderId: saleOrderId,
     });
 
+    const paymentSync = await markOdooOrderPaid({
+      orderNumber,
+      paymentRef: paymentRef || orderNumber,
+      amount: Number(pending.total) || 0,
+      currency: "ZAR",
+      customerName: customer.fullName || customer.name || "",
+      customerEmail: customer.email || "",
+      customerPhone: customer.phone || "",
+      items: items as Array<{
+        id?: number;
+        name: string;
+        quantity: number;
+        price: number;
+      }>,
+      note: `Paid via iKhokha (${orderNumber})`,
+    });
+
+    if (!paymentSync.ok) {
+      console.warn(
+        "[ikhokha-webhook] order fulfilled, Odoo payment sync needs review:",
+        paymentSync.error,
+      );
+    }
+
     return NextResponse.json({
       success: true,
       orderNumber,
       paymentRef,
       odooOrderId: saleOrderId,
       alreadyExists: Boolean(alreadyExists),
+      odooPaymentSynced: paymentSync.ok,
+      odooInvoiceId: paymentSync.invoiceId ?? null,
     });
   } catch (error: any) {
     console.error("iKhokha webhook error:", error);

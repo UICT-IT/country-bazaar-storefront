@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 interface QuoteItemInput {
   id?: number;
   name?: string;
@@ -14,13 +16,6 @@ interface QuoteRequestBody {
   phone?: string;
   note?: string;
   items?: QuoteItemInput[];
-  fulfillment?: {
-    mode?: "delivery" | "pickup";
-    storeName?: string;
-    distanceBand?: string;
-    estimatedWeightKg?: number;
-    address?: string;
-  };
 }
 
 async function odooJsonRpc<T>(
@@ -41,12 +36,24 @@ async function odooJsonRpc<T>(
     cache: "no-store",
   });
 
-  const data = await res.json();
-  if (!res.ok || data?.error) {
+  const text = await res.text();
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
     throw new Error(
-      data?.error?.message || `Odoo RPC failed (${service}.${method})`,
+      `Odoo returned non-JSON (${res.status}): ${text.slice(0, 200)}`,
     );
   }
+
+  if (!res.ok || data?.error) {
+    const odooDetail =
+      data?.error?.data?.message ||
+      data?.error?.message ||
+      `Odoo RPC failed (${service}.${method})`;
+    throw new Error(odooDetail);
+  }
+
   return data.result as T;
 }
 
@@ -66,12 +73,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const url = process.env.ODOO_URL?.replace(/\/+$/, "");
-    const db = process.env.ODOO_DB;
-    const username = process.env.ODOO_USERNAME;
-    const apiKey = process.env.ODOO_API_KEY;
-    const companyIdRaw = process.env.ODOO_COMPANY_ID;
-    const companyId = companyIdRaw ? Number(companyIdRaw) : undefined;
+    const url = process.env.ODOO_URL?.trim().replace(/\/+$/, "");
+    const db = process.env.ODOO_DB?.trim();
+    const username = process.env.ODOO_USERNAME?.trim();
+    const apiKey = process.env.ODOO_API_KEY?.trim();
+    const companyIdRaw = process.env.ODOO_COMPANY_ID?.trim();
+    const companyId =
+      companyIdRaw && Number.isFinite(Number(companyIdRaw))
+        ? Number(companyIdRaw)
+        : undefined;
 
     if (!url || !db || !apiKey) {
       return NextResponse.json(
@@ -80,7 +90,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ODOO_UID varsa onu kullan; yoksa ODOO_USERNAME + ODOO_API_KEY ile authenticate et
     let uid = Number(process.env.ODOO_UID);
     if (!Number.isFinite(uid) || uid <= 0) {
       if (!username) {
@@ -126,44 +135,74 @@ export async function POST(req: NextRequest) {
           name: customerName,
           email,
           ...(phone ? { phone } : {}),
-          ...(companyId && Number.isFinite(companyId)
-            ? { company_id: companyId }
-            : {}),
         },
       ]);
     }
 
-    // 2. Sepet kalemleri varsa sale.order.line olarak hazırla
+    // 2. Gelen ürün ID'lerinin hangileri Odoo'da product.product olarak var kontrol et
+    const candidateIds = Array.from(
+      new Set(
+        (Array.isArray(body.items) ? body.items : [])
+          .map((i) => Number(i?.id))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    );
+
+    const existingProductIds = new Set<number>();
+    if (candidateIds.length > 0) {
+      const found = await rpc<Array<{ id: number }>>(
+        "product.product",
+        "read",
+        [candidateIds, ["id"]],
+      );
+      for (const row of found) existingProductIds.add(row.id);
+    }
+
     const orderLines = Array.isArray(body.items)
       ? body.items
           .filter((item) => item && Number(item.quantity) > 0)
-          .map((item) => [
-            0,
-            0,
-            {
-              ...(Number(item.id) > 0 ? { product_id: Number(item.id) } : {}),
-              name: (item.name || "Product").trim(),
-              product_uom_qty: Number(item.quantity),
-              price_unit: Number(item.price) || 0,
-            },
-          ])
+          .map((item) => {
+            const pid = Number(item.id);
+            const validProductId =
+              Number.isInteger(pid) && existingProductIds.has(pid)
+                ? pid
+                : undefined;
+            return [
+              0,
+              0,
+              {
+                ...(validProductId ? { product_id: validProductId } : {}),
+                name: (item.name || "Product").trim(),
+                product_uom_qty: Number(item.quantity),
+                price_unit: Number(item.price) || 0,
+              },
+            ];
+          })
       : [];
 
-    // 3. Sadece draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
     const originParts = ["Storefront Quote"];
     if (orderRef) originParts.push(`Ref: ${orderRef}`);
 
-    const quoteId = await rpc<number>("sale.order", "create", [
-      {
-        partner_id: partnerId,
-        origin: originParts.join(" | "),
-        note: note || undefined,
-        ...(companyId && Number.isFinite(companyId)
-          ? { company_id: companyId }
-          : {}),
-        ...(orderLines.length > 0 ? { order_line: orderLines } : {}),
-      },
-    ]);
+    // 3. Draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
+    const baseOrderVals: Record<string, unknown> = {
+      partner_id: partnerId,
+      origin: originParts.join(" | "),
+      ...(note ? { note } : {}),
+      ...(orderLines.length > 0 ? { order_line: orderLines } : {}),
+    };
+
+    let quoteId: number;
+    try {
+      quoteId = await rpc<number>("sale.order", "create", [
+        {
+          ...baseOrderVals,
+          ...(companyId ? { company_id: companyId } : {}),
+        },
+      ]);
+    } catch {
+      // Multi-company kuralına takılırsa company_id olmadan dene
+      quoteId = await rpc<number>("sale.order", "create", [baseOrderVals]);
+    }
 
     const [quoteRecord] = await rpc<Array<{ id: number; name: string }>>(
       "sale.order",
