@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
+import StoreProvider from "../components/StoreProvider";
+import { getCachedProducts } from "../lib/products-json";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -25,15 +27,19 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cache = await getCachedProducts();
+
   return (
     <html lang="en" className={poppins.variable}>
       <body className="font-sans antialiased bg-stone-50 text-stone-900 selection:bg-amber-300 selection:text-stone-950">
-        {children}
+        <StoreProvider initialProducts={cache.products}>
+          {children}
+        </StoreProvider>
       </body>
     </html>
   );

@@ -12,6 +12,7 @@ import {
   Truck,
   Scale,
   AlertCircle,
+  FileText,
 } from "lucide-react";
 
 interface CheckoutItem {
@@ -102,8 +103,14 @@ export default function CheckoutPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
+  const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quoteResult, setQuoteResult] = useState<{
+    quoteName: string;
+    orderId: number;
+  } | null>(null);
 
   useEffect(() => {
     try {
@@ -221,20 +228,104 @@ export default function CheckoutPage() {
       ? !deliveryQuote.requiresQuote
       : pickupMinMet);
 
+  function validateCustomerFields(
+    requireAddressForDelivery: boolean,
+  ): string | null {
+    if (items.length === 0) {
+      return "Your basket is empty.";
+    }
+    if (!fullName.trim()) {
+      return "Please enter your full name.";
+    }
+    if (!phone.trim()) {
+      return "Please enter your phone or WhatsApp number.";
+    }
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      return "Please enter a valid email address.";
+    }
+    if (
+      requireAddressForDelivery &&
+      fulfillmentMode === "delivery" &&
+      !address.trim()
+    ) {
+      return "Please enter a delivery address.";
+    }
+    return null;
+  }
+
+  async function handleRequestQuote() {
+    setError(null);
+    setQuoteResult(null);
+
+    const validationError = validateCustomerFields(false);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setQuoting(true);
+    try {
+      const res = await fetch("/api/quotes/odoo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          note: [
+            notes.trim(),
+            fulfillmentMode === "pickup"
+              ? `Click & Collect: ${selectedStore.name}`
+              : `Delivery (${distanceBand} km, ${estimatedWeightKg.toFixed(1)} kg)${address.trim() ? ` - ${address.trim()}` : ""}`,
+          ]
+            .filter(Boolean)
+            .join(" | "),
+          items: items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            quantity: Number(item.quantity),
+            price: Number(item.price),
+          })),
+          fulfillment:
+            fulfillmentMode === "pickup"
+              ? { mode: "pickup", storeName: selectedStore.name }
+              : {
+                  mode: "delivery",
+                  distanceBand,
+                  estimatedWeightKg,
+                  address: address.trim() || undefined,
+                },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Could not create Odoo quotation.");
+      }
+
+      setQuoteResult({
+        quoteName: data.quoteName || `SO-${data.orderId}`,
+        orderId: Number(data.orderId) || 0,
+      });
+    } catch (err: any) {
+      setError(err?.message || "Failed to submit quote request.");
+    } finally {
+      setQuoting(false);
+    }
+  }
+
   async function handlePayWithIkhokha(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (items.length === 0) {
-      setError("Your basket is empty.");
+    const validationError = validateCustomerFields(true);
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     const trimmedEmail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
 
     if (fulfillmentMode === "pickup" && !pickupMinMet) {
       setError(
@@ -243,17 +334,11 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (fulfillmentMode === "delivery") {
-      if (!address.trim()) {
-        setError("Please enter a delivery address.");
-        return;
-      }
-      if (deliveryQuote.requiresQuote) {
-        setError(
-          `Request a Quote required (${deliveryQuote.reason}). Please submit notes or contact support.`,
-        );
-        return;
-      }
+    if (fulfillmentMode === "delivery" && deliveryQuote.requiresQuote) {
+      setError(
+        `Request a Quote required (${deliveryQuote.reason}). Click "Request Quote" below to send a draft quotation to Odoo without payment.`,
+      );
+      return;
     }
 
     const fulfillmentPayload =
@@ -408,9 +493,20 @@ export default function CheckoutPage() {
                 <h1 className="text-xl font-bold text-neutral-900">Checkout</h1>
                 <p className="text-xs text-neutral-500 mt-1">
                   Select Delivery or Click &amp; Collect. Synced to Odoo
-                  Invoice.
+                  Invoice, or request a no-payment Odoo quotation.
                 </p>
               </div>
+
+              {quoteResult && (
+                <div className="p-4 bg-emerald-50 border border-emerald-300 text-sm text-emerald-950 space-y-1">
+                  <p className="font-bold">
+                    Quotation created in Odoo (no payment charged)
+                  </p>
+                  <p className="text-xs font-mono">
+                    Reference: {quoteResult.quoteName}
+                  </p>
+                </div>
+              )}
 
               {error && (
                 <div className="p-3 bg-red-50 border border-red-300 text-sm text-red-800 font-medium">
@@ -481,7 +577,6 @@ export default function CheckoutPage() {
                     <div className="relative">
                       <MapPin className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                       <input
-                        required
                         type="text"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
@@ -557,8 +652,9 @@ export default function CheckoutPage() {
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>
                         <strong>Request a Quote:</strong> {deliveryQuote.reason}{" "}
-                        exceeds standard online tiers. Add details in Order
-                        Notes or contact support.
+                        exceeds standard online tiers. Use{" "}
+                        <strong>Request Quote</strong> below to create an Odoo
+                        quotation without payment.
                       </span>
                     </div>
                   )}
@@ -677,19 +773,33 @@ export default function CheckoutPage() {
                 />
               </div>
 
-              <button
-                disabled={submitting || !canProceed}
-                type="submit"
-                className="w-full py-3 bg-neutral-900 hover:bg-black disabled:opacity-50 text-white font-semibold transition cursor-pointer"
-              >
-                {submitting
-                  ? "Redirecting to iKhokha..."
-                  : deliveryQuote.requiresQuote
-                    ? "Request a Quote Required"
-                    : fulfillmentMode === "pickup" && !pickupMinMet
-                      ? `Min. Order R ${selectedStore.minOrder.toFixed(2)} Required`
-                      : `Pay R ${grandTotal.toFixed(2)} with iKhokha`}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  disabled={submitting || quoting || !canProceed}
+                  type="submit"
+                  className="w-full py-3 bg-neutral-900 hover:bg-black disabled:opacity-50 text-white font-semibold transition cursor-pointer"
+                >
+                  {submitting
+                    ? "Redirecting to iKhokha..."
+                    : deliveryQuote.requiresQuote
+                      ? "Request a Quote Required"
+                      : fulfillmentMode === "pickup" && !pickupMinMet
+                        ? `Min. Order R ${selectedStore.minOrder.toFixed(2)} Required`
+                        : `Pay R ${grandTotal.toFixed(2)} with iKhokha`}
+                </button>
+
+                <button
+                  disabled={submitting || quoting}
+                  type="button"
+                  onClick={handleRequestQuote}
+                  className="w-full py-2.5 border border-neutral-900 bg-white hover:bg-neutral-100 disabled:opacity-50 text-neutral-900 font-semibold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  {quoting
+                    ? "Sending Quotation to Odoo..."
+                    : "Request Quote (No Payment)"}
+                </button>
+              </div>
             </form>
 
             {/* Order Summary with Product Images */}

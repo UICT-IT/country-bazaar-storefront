@@ -122,9 +122,15 @@ function getOdooConfig() {
 export async function queryOdooProducts(
   options: OdooProductQueryOptions = {},
 ): Promise<OdooProductsResult> {
-  const { categoryId, categoryName, search, limit = 60, offset = 0 } = options;
+  const {
+    categoryId,
+    categoryName,
+    search,
+    limit = 1500,
+    offset = 0,
+  } = options;
 
-  const safeLimit = Math.max(1, Math.min(limit, 500));
+  const safeLimit = Math.max(1, Math.min(limit, 1500));
   const safeOffset = Math.max(0, offset);
 
   const cfg = getOdooConfig();
@@ -241,7 +247,7 @@ export async function queryOdooProducts(
         "product.public.category",
         "search_read",
         [[]],
-        { fields: ["id", "name"], limit: 500, context: ctx },
+        { fields: ["id", "name"], limit: 1500, context: ctx },
       ]),
     ]);
 

@@ -1,9 +1,9 @@
 import React, { Suspense } from "react";
-import { getOdooProducts } from "@/lib/odoo";
+import { getCachedProducts } from "@/lib/products-json";
 import MarketStorefront from "@/components/MarketStorefront";
 
 async function StorefrontLoader() {
-  const { products, source, errorMessage } = await getOdooProducts();
+  const { products, source, errorMessage } = await getCachedProducts();
   return (
     <MarketStorefront
       initialProducts={products}
