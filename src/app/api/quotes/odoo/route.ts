@@ -121,6 +121,7 @@ export async function POST(req: NextRequest) {
         args,
       ]);
 
+    // 1. Partner bul veya oluştur
     const existingPartners = await rpc<number[]>("res.partner", "search", [
       [["email", "=ilike", email]],
     ]);
@@ -136,6 +137,7 @@ export async function POST(req: NextRequest) {
       ]);
     }
 
+    // 2. Silinmiş/görünmeyen product.product ID'lerinde patlamamak için search_read ile doğrula
     const candidateIds = Array.from(
       new Set(
         (Array.isArray(body.items) ? body.items : [])
@@ -146,12 +148,19 @@ export async function POST(req: NextRequest) {
 
     const existingProductIds = new Set<number>();
     if (candidateIds.length > 0) {
-      const found = await rpc<Array<{ id: number }>>(
-        "product.product",
-        "read",
-        [candidateIds, ["id"]],
-      );
-      for (const row of found) existingProductIds.add(row.id);
+      try {
+        const found = await rpc<Array<{ id: number }>>(
+          "product.product",
+          "search_read",
+          [[["id", "in", candidateIds]], ["id"]],
+        );
+        for (const row of found) existingProductIds.add(row.id);
+      } catch (lookupErr) {
+        console.warn(
+          "product.product lookup skipped, falling back to text lines:",
+          lookupErr,
+        );
+      }
     }
 
     const orderLines = Array.isArray(body.items)
@@ -179,6 +188,7 @@ export async function POST(req: NextRequest) {
     const originParts = ["Storefront Quote"];
     if (orderRef) originParts.push(`Ref: ${orderRef}`);
 
+    // 3. Draft quotation (sale.order) oluştur — onay/fatura/ödeme yok
     const baseOrderVals: Record<string, unknown> = {
       partner_id: partnerId,
       origin: originParts.join(" | "),
