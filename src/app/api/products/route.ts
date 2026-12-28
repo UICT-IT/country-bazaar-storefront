@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { connection } from "next/server";
 import { getCachedProducts } from "@/lib/products-json";
 
 export async function GET(req: NextRequest) {
+  await connection();
+
   try {
-    const { searchParams } = new URL(req.url);
+    const searchParams = req.nextUrl.searchParams;
     const rawCategory = (searchParams.get("category") || "All").trim();
     const q = (searchParams.get("q") || "").trim().toLowerCase();
 
