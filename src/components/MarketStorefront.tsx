@@ -1,14 +1,41 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { Truck, AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import HeroCarousel from "./HeroCarousel";
-import CategoryProductRows from "./CategoryProductRows";
 import type { OdooProduct } from "@/lib/odoo";
 import CategoryPageView from "./CategoryPageView";
 import { useStore } from "./StoreProvider";
 import { categoryToSlug } from "@/lib/category-slug";
+
+const CATEGORY_TILES = [
+  {
+    category: "Turkish Tea",
+    slug: "turkish-tea",
+    src: "/categories/country-bazaar-01-turkish-tea.png",
+    alt: "Turkish Tea",
+  },
+  {
+    category: "Turkish Coffee",
+    slug: "turkish-coffee",
+    src: "/categories/country-bazaar-02-turkish-coffee.png",
+    alt: "Turkish Coffee",
+  },
+  {
+    category: "Cookware",
+    slug: "cookware",
+    src: "/categories/country-bazaar-03-cookware.png",
+    alt: "Cookware",
+  },
+  {
+    category: "Glassware & Tableware",
+    slug: "glassware",
+    src: "/categories/country-bazaar-04-glassware.png",
+    alt: "Glassware & Tableware",
+  },
+];
 
 export default function MarketStorefront({
   initialProducts,
@@ -44,7 +71,6 @@ export default function MarketStorefront({
 
   return (
     <div className="min-h-screen bg-white text-black">
-      {/* Top Promo Strip */}
       <div className="bg-black text-white text-xs py-2 px-4 text-center font-semibold tracking-wide border-b border-neutral-800">
         <span className="inline-flex items-center gap-2">
           <Truck className="w-4 h-4 text-neutral-300" />
@@ -59,7 +85,6 @@ export default function MarketStorefront({
         />
       )}
 
-      {/* Fallback Notice if Odoo isn't connected yet */}
       {dataSource === "fallback" && dataWarning && (
         <div className="max-w-7xl mx-auto px-4 pt-4">
           <div className="rounded-xl bg-neutral-50 border border-neutral-300 px-4 py-2.5 text-xs text-black flex items-center gap-2">
@@ -69,7 +94,6 @@ export default function MarketStorefront({
         </div>
       )}
 
-      {/* Dual View: All Categories Rows vs Sidebar Category Page */}
       {isCategoryPage ? (
         <CategoryPageView
           products={initialProducts}
@@ -82,18 +106,23 @@ export default function MarketStorefront({
           onUpdateQty={addToCart}
         />
       ) : (
-        <CategoryProductRows
-          products={initialProducts}
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={handleSelectCategory}
-          search={search}
-          onClearSearch={() => setSearch("")}
-          cart={cart}
-          onUpdateQty={addToCart}
-          dataSource={dataSource}
-          dataWarning={dataWarning}
-        />
+        <section className="max-w-7xl mx-auto px-4 py-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {CATEGORY_TILES.map((tile) => (
+              <Link
+                key={tile.slug}
+                href={`/browse/${tile.slug}`}
+                className="group block overflow-hidden rounded-2xl border border-neutral-200 bg-black"
+              >
+                <img
+                  src={tile.src}
+                  alt={tile.alt}
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );
