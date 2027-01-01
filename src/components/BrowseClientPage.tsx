@@ -5,6 +5,11 @@ import Link from "next/link";
 import { categoryToSlug } from "@/lib/category-slug";
 import { matchesProductQuery } from "@/lib/product-search";
 import { useStore } from "@/components/StoreProvider";
+import {
+  calculateLinePromoPricing,
+  extractProductBarcode,
+  matchPromotionForProduct,
+} from "@/lib/promotions";
 
 export interface StoreProduct {
   id: number;
@@ -114,18 +119,33 @@ export default function BrowseClientPage({
     );
   }, [categories, allProducts, activeCategory, rawSlug]);
 
+  const categoryBaseProducts = useMemo(() => {
+    const activeLower = activeCategory.toLowerCase();
+    return activeCategory === "All"
+      ? allProducts
+      : allProducts.filter(
+          (p) =>
+            p.category.toLowerCase() === activeLower ||
+            categoryToSlug(p.category) === rawSlug,
+        );
+  }, [allProducts, activeCategory, rawSlug]);
+
+  const promoEntries = useMemo(() => {
+    return categoryBaseProducts
+      .map((item) => ({ item, rule: matchPromotionForProduct(item) }))
+      .filter(
+        (
+          entry,
+        ): entry is {
+          item: StoreProduct;
+          rule: NonNullable<typeof entry.rule>;
+        } => Boolean(entry.rule),
+      );
+  }, [categoryBaseProducts]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const activeLower = activeCategory.toLowerCase();
-
-    let list =
-      activeCategory === "All"
-        ? allProducts
-        : allProducts.filter(
-            (p) =>
-              p.category.toLowerCase() === activeLower ||
-              categoryToSlug(p.category) === rawSlug,
-          );
+    let list = categoryBaseProducts;
 
     if (onlyInStock) {
       list = list.filter((p) => (p.stock ?? 0) > 0);
@@ -145,7 +165,7 @@ export default function BrowseClientPage({
       return [...list].sort((a, b) => a.name.localeCompare(b.name));
     }
     return list;
-  }, [allProducts, activeCategory, rawSlug, onlyInStock, search, sort]);
+  }, [categoryBaseProducts, onlyInStock, search, sort]);
 
   const totalItems = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
@@ -235,8 +255,8 @@ export default function BrowseClientPage({
             </div>
           </aside>
 
-          <section className="lg:col-span-9">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-4">
+          <section className="lg:col-span-9 space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-4">
               <div>
                 <h1 className="text-xl font-extrabold tracking-wide uppercase text-black">
                   {activeCategory}
@@ -274,8 +294,86 @@ export default function BrowseClientPage({
               </div>
             </div>
 
+            {promoEntries.length > 0 && (
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                      Promotions
+                    </span>
+                    <span className="text-xs font-bold text-black">
+                      Bundle Deals
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-neutral-500">
+                    {promoEntries.length} items
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+                  {promoEntries.map(({ item, rule }) => {
+                    const barcode = extractProductBarcode(item);
+                    const preview = calculateLinePromoPricing({
+                      qty: rule.bundleQty,
+                      unitPrice: item.price,
+                      rule,
+                    });
+
+                    return (
+                      <article
+                        key={`promo-${item.id}`}
+                        className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-3"
+                      >
+                        <div>
+                          <div className="relative aspect-square overflow-hidden rounded bg-neutral-100">
+                            <span className="absolute top-2 left-2 z-10 rounded bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                              {rule.badge}
+                            </span>
+                            {item.imageUrl ? (
+                              <img
+                                src={item.imageUrl}
+                                alt={item.name}
+                                className="h-full w-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : null}
+                          </div>
+                          <h2 className="mt-2.5 line-clamp-2 text-xs font-semibold text-neutral-900">
+                            {item.name}
+                          </h2>
+                          {barcode && (
+                            <p className="mt-0.5 text-[10px] text-neutral-400 tabular-nums">
+                              {barcode}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-3 space-y-1.5">
+                          <div className="flex items-center justify-between text-xs tabular-nums">
+                            <span className="text-neutral-500">
+                              R {item.price.toFixed(2)} ea
+                            </span>
+                            <span className="font-extrabold text-red-600">
+                              R {preview.lineTotal.toLocaleString()}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addToCart(item.id, rule.bundleQty)}
+                            className="w-full rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 cursor-pointer tabular-nums"
+                          >
+                            + Add {rule.bundleQty}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {search.trim() && (
-              <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs">
                 <span>
                   Search results for{" "}
                   <strong>&ldquo;{search.trim()}&rdquo;</strong> ({totalItems})
@@ -299,41 +397,49 @@ export default function BrowseClientPage({
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                {pageItems.map((item) => (
-                  <article
-                    key={item.id}
-                    className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-3"
-                  >
-                    <div>
-                      <div className="aspect-square overflow-hidden rounded bg-neutral-100">
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl}
-                            alt={item.name}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                          />
-                        ) : null}
+                {pageItems.map((item) => {
+                  const rule = matchPromotionForProduct(item);
+                  return (
+                    <article
+                      key={item.id}
+                      className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-3"
+                    >
+                      <div>
+                        <div className="relative aspect-square overflow-hidden rounded bg-neutral-100">
+                          {rule && (
+                            <span className="absolute top-2 left-2 z-10 rounded bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                              {rule.badge}
+                            </span>
+                          )}
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : null}
+                        </div>
+                        <h2 className="mt-2.5 line-clamp-2 text-xs font-semibold text-neutral-900">
+                          {item.name}
+                        </h2>
                       </div>
-                      <h2 className="mt-2.5 line-clamp-2 text-xs font-semibold text-neutral-900">
-                        {item.name}
-                      </h2>
-                    </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className="text-sm font-extrabold tabular-nums text-black">
-                        R {item.price.toFixed(2)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(item.id, 1)}
-                        className="rounded-md bg-black px-2.5 py-1.5 text-xs font-bold text-white hover:bg-neutral-800 cursor-pointer"
-                      >
-                        + Add
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold tabular-nums text-black">
+                          R {item.price.toFixed(2)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => addToCart(item.id, 1)}
+                          className="rounded-md bg-black px-2.5 py-1.5 text-xs font-bold text-white hover:bg-neutral-800 cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
 

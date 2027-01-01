@@ -10,8 +10,15 @@ import {
   ArrowUpDown,
   Check,
   Search,
+  Tag,
 } from "lucide-react";
 import type { OdooProduct } from "@/lib/odoo";
+import {
+  calculateLinePromoPricing,
+  extractProductBarcode,
+  getPromotionsForCategory,
+  matchPromotionForProduct,
+} from "@/lib/promotions";
 
 interface CategoryPageViewProps {
   products: OdooProduct[];
@@ -22,6 +29,7 @@ interface CategoryPageViewProps {
   onClearSearch: () => void;
   cart: Record<number, number>;
   onUpdateQty: (id: number, delta: number) => void;
+  onAddBundle?: (product: OdooProduct, bundleQty: number) => void;
   isLoading?: boolean;
 }
 
@@ -36,6 +44,7 @@ export default function CategoryPageView({
   onClearSearch,
   cart,
   onUpdateQty,
+  onAddBundle,
   isLoading = false,
 }: CategoryPageViewProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -48,7 +57,6 @@ export default function CategoryPageView({
     [categories],
   );
 
-  // Üstten kategori değişince solda o kategori açık/seçili olsun ve alt odak sıfırlansın
   useEffect(() => {
     setExpandedCat(selectedCategory);
     setActiveSubFocus("");
@@ -68,6 +76,26 @@ export default function CategoryPageView({
       ),
     [products, selectedCategory],
   );
+
+  const activeCategoryPromos = useMemo(
+    () => getPromotionsForCategory(selectedCategory),
+    [selectedCategory],
+  );
+
+  const promoProducts = useMemo(() => {
+    if (activeCategoryPromos.length === 0) return [];
+    const promoIds = new Set(activeCategoryPromos.map((r) => r.id));
+    return categoryBaseProducts
+      .map((product) => ({ product, rule: matchPromotionForProduct(product) }))
+      .filter(
+        (
+          entry,
+        ): entry is {
+          product: OdooProduct;
+          rule: NonNullable<typeof entry.rule>;
+        } => Boolean(entry.rule && promoIds.has(entry.rule.id)),
+      );
+  }, [categoryBaseProducts, activeCategoryPromos]);
 
   const filteredProducts = useMemo(() => {
     return categoryBaseProducts.filter((p) => {
@@ -102,6 +130,14 @@ export default function CategoryPageView({
     setSortBy("featured");
     setActiveSubFocus("");
     onClearSearch();
+  };
+
+  const handleAddBundleClick = (product: OdooProduct, bundleQty: number) => {
+    if (onAddBundle) {
+      onAddBundle(product, bundleQty);
+    } else {
+      onUpdateQty(product.id, bundleQty);
+    }
   };
 
   return (
@@ -151,7 +187,6 @@ export default function CategoryPageView({
       <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-6 items-start">
         {/* SOL PANEL */}
         <aside className="space-y-5 lg:sticky lg:top-24">
-          {/* Aktif Filtreler */}
           <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3 shadow-2xs">
             <h2 className="text-sm font-bold text-black">Filters</h2>
 
@@ -211,7 +246,6 @@ export default function CategoryPageView({
             )}
           </div>
 
-          {/* Kategoriler & Seçili Kategori Altındaki Ürünler */}
           <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3 shadow-2xs">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-black">Categories</h2>
@@ -321,6 +355,86 @@ export default function CategoryPageView({
             </div>
           ) : (
             <>
+              {/* Kategoriye Özel Promotions Bloğu (En Üstte) */}
+              {promoProducts.length > 0 && (
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                        Promotions
+                      </span>
+                      <span className="text-xs font-bold text-black">
+                        {selectedCategory} Special Offers
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-medium text-neutral-500">
+                      {promoProducts.length} items
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                    {promoProducts.map(({ product, rule }) => {
+                      const qtyInCart = cart[product.id] || 0;
+                      const barcode = extractProductBarcode(product);
+                      const bundlePreview = calculateLinePromoPricing({
+                        qty: Math.max(qtyInCart, rule.bundleQty),
+                        unitPrice: product.price,
+                        rule,
+                      });
+
+                      return (
+                        <div
+                          key={`promo-${product.id}`}
+                          className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between transition"
+                        >
+                          <div>
+                            <div className="relative h-32 rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-2.5">
+                              <span className="absolute top-2 left-2 rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                {rule.badge}
+                              </span>
+                              {product.imageUrl ? (
+                                <img
+                                  src={product.imageUrl}
+                                  alt={product.name}
+                                  className="h-full w-full object-contain p-2"
+                                />
+                              ) : (
+                                <ShoppingBasket className="w-7 h-7 text-neutral-300" />
+                              )}
+                            </div>
+
+                            <h3 className="text-xs font-semibold text-black line-clamp-2 min-h-[2.2rem]">
+                              {product.name}
+                            </h3>
+                            {barcode && (
+                              <p className="text-[10px] text-neutral-400 mt-0.5 tabular-nums">
+                                {barcode}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-2.5 mt-2.5 border-t border-neutral-100 space-y-1.5">
+                            <div className="bg-neutral-100 text-black font-extrabold text-xs text-center py-1 rounded-lg tabular-nums">
+                              R {product.price.toFixed(2)}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddBundleClick(product, rule.bundleQty)
+                              }
+                              className="w-full py-1.5 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-[11px] cursor-pointer tabular-nums"
+                            >
+                              + {rule.bundleQty} for R{" "}
+                              {bundlePreview.lineTotal.toLocaleString()}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Öne Çıkanlar */}
               {featuredProducts.length > 0 && (
                 <div className="space-y-3">
@@ -331,6 +445,13 @@ export default function CategoryPageView({
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
                     {featuredProducts.map((product) => {
                       const qtyInCart = cart[product.id] || 0;
+                      const rule = matchPromotionForProduct(product);
+                      const pricing = calculateLinePromoPricing({
+                        qty: qtyInCart,
+                        unitPrice: product.price,
+                        rule,
+                      });
+
                       return (
                         <div
                           key={`top-${product.id}`}
@@ -339,7 +460,7 @@ export default function CategoryPageView({
                           <div>
                             <div className="relative h-32 sm:h-36 rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-2.5">
                               <span className="absolute top-2 left-2 bg-black text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
-                                TOP PICK
+                                {rule ? rule.badge : "TOP PICK"}
                               </span>
                               {product.imageUrl ? (
                                 <img
@@ -358,7 +479,11 @@ export default function CategoryPageView({
 
                           <div className="pt-2.5 mt-2.5 space-y-2">
                             <div className="bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
-                              R {product.price.toFixed(2)}
+                              R{" "}
+                              {(qtyInCart > 0
+                                ? pricing.lineTotal
+                                : product.price
+                              ).toFixed(2)}
                             </div>
 
                             {qtyInCart > 0 ? (
@@ -439,13 +564,25 @@ export default function CategoryPageView({
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
                   {sortedProducts.map((product) => {
                     const qtyInCart = cart[product.id] || 0;
+                    const rule = matchPromotionForProduct(product);
+                    const pricing = calculateLinePromoPricing({
+                      qty: qtyInCart,
+                      unitPrice: product.price,
+                      rule,
+                    });
+
                     return (
                       <div
                         key={product.id}
                         className="bg-white rounded-2xl border border-neutral-200 hover:border-black p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition"
                       >
                         <div>
-                          <div className="h-36 w-full rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-3">
+                          <div className="relative h-36 w-full rounded-xl bg-neutral-50 border border-neutral-100 flex items-center justify-center overflow-hidden mb-3">
+                            {rule && (
+                              <span className="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                {rule.badge}
+                              </span>
+                            )}
                             {product.imageUrl ? (
                               <img
                                 src={product.imageUrl}
@@ -472,7 +609,11 @@ export default function CategoryPageView({
 
                         <div className="pt-3 mt-3 border-t border-neutral-100 space-y-2">
                           <span className="block bg-neutral-100 border border-neutral-200 text-black font-extrabold text-xs sm:text-sm text-center py-1 rounded-lg tabular-nums">
-                            R {product.price.toFixed(2)}
+                            R{" "}
+                            {(qtyInCart > 0
+                              ? pricing.lineTotal
+                              : product.price
+                            ).toFixed(2)}
                           </span>
 
                           {qtyInCart > 0 ? (

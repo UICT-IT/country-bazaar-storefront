@@ -1,49 +1,33 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface SlideItem {
   id: number;
   image: string;
-  badge: string;
-  title: string;
-  subtitle: string;
-  ctaText: string;
-  targetCategory?: string;
-  gradientClass: string;
+  alt: string;
+  targetCategory: string;
 }
 
 const SLIDES: SlideItem[] = [
   {
     id: 1,
-    image: '/slides/slide-1.jpg',
-    badge: 'COUNTRY BAZAAR MIDRAND',
-    title: 'Fresh Market Essentials Every Day',
-    subtitle: 'Build your order list in Rand (R) and generate an instant PDF order slip.',
-    ctaText: 'Browse Catalogue',
-    targetCategory: 'All',
-    gradientClass: 'from-black via-neutral-900 to-neutral-900',
+    image: "/slide-1.jpeg",
+    alt: "Damaqua Natural Spring Water",
+    targetCategory: "Beverages",
   },
   {
     id: 2,
-    image: '/slides/slide-2.jpg',
-    badge: 'FOOD & PANTRY',
-    title: 'Quality Groceries & Daily Staples',
-    subtitle: 'Hand-picked market selections ready for fast basket & slip preparation.',
-    ctaText: 'Explore Food',
-    targetCategory: 'Food',
-    gradientClass: 'from-red-950 via-red-900 to-neutral-900',
+    image: "/slide-2.jpeg",
+    alt: "Balsari Extra Virgin Olive Oil 5L - 4 FOR R3,499",
+    targetCategory: "Oils & Vinegars",
   },
   {
     id: 3,
-    image: '/slides/slide-3.jpg',
-    badge: 'HOME, STATIONERY & GOODS',
-    title: 'Everything You Need Under One Roof',
-    subtitle: 'Seamless no-payment ordering with instant email & PDF summary.',
-    ctaText: 'View All Goods',
-    targetCategory: 'All',
-    gradientClass: 'from-neutral-900 via-black to-red-950',
+    image: "/slide-3.jpeg",
+    alt: "Öncü Mild Pepper Paste 1650g - 3 FOR R299",
+    targetCategory: "Canned & Preserved Foods",
   },
 ];
 
@@ -52,7 +36,10 @@ interface HeroCarouselProps {
   onSelectCategory: (cat: string) => void;
 }
 
-export default function HeroCarousel({ categories, onSelectCategory }: HeroCarouselProps) {
+export default function HeroCarousel({
+  categories,
+  onSelectCategory,
+}: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
 
@@ -63,24 +50,25 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
     return () => clearInterval(timer);
   }, []);
 
-  const prevSlide = () => {
+  const prevSlide = (e: React.MouseEvent) => {
+    e.stopPropagation();
     setActiveIndex((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
   };
 
-  const nextSlide = () => {
+  const nextSlide = (e: React.MouseEvent) => {
+    e.stopPropagation();
     setActiveIndex((prev) => (prev + 1) % SLIDES.length);
   };
 
-  const handleCtaClick = (slide: SlideItem) => {
-    if (slide.targetCategory) {
-      const matched = categories.find(
-        (c) => c.toLowerCase() === slide.targetCategory!.toLowerCase()
-      );
-      onSelectCategory(matched || 'All');
-    }
-    const gridEl = document.getElementById('products-grid');
+  const handleSlideClick = (slide: SlideItem) => {
+    const matched = categories.find(
+      (c) => c.toLowerCase() === slide.targetCategory.toLowerCase(),
+    );
+    onSelectCategory(matched || slide.targetCategory);
+
+    const gridEl = document.getElementById("products-grid");
     if (gridEl) {
-      gridEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      gridEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
@@ -89,51 +77,29 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
 
   return (
     <section className="max-w-7xl mx-auto px-4 pt-4 pb-2">
-      <div className="relative h-[260px] sm:h-[360px] md:h-[420px] rounded-2xl overflow-hidden shadow-md border border-neutral-200/80 bg-neutral-900">
-        {/* Background Gradient Base */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-r ${currentSlide.gradientClass} transition-all duration-500`}
-        />
-
-        {/* User Image Layer */}
+      <div
+        onClick={() => handleSlideClick(currentSlide)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleSlideClick(currentSlide);
+          }
+        }}
+        className="relative h-[260px] sm:h-[360px] md:h-[420px] rounded-2xl overflow-hidden shadow-md border border-neutral-200/80 bg-neutral-900 cursor-pointer group"
+      >
         {hasImage && (
           <img
             src={currentSlide.image}
-            alt={currentSlide.title}
+            alt={currentSlide.alt}
             onError={() =>
               setFailedImages((prev) => ({ ...prev, [currentSlide.id]: true }))
             }
-            className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+            className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.01]"
           />
         )}
 
-        {/* Subtle Overlay for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent" />
-
-        {/* Slide Text Content */}
-        <div className="relative z-10 h-full flex flex-col justify-center px-10 sm:px-16 max-w-2xl text-white space-y-3">
-          <span className="inline-block w-fit bg-red-700/95 text-white text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
-            {currentSlide.badge}
-          </span>
-          <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold leading-tight drop-shadow-xs">
-            {currentSlide.title}
-          </h1>
-          <p className="text-xs sm:text-sm md:text-base text-neutral-100/90 max-w-lg leading-relaxed">
-            {currentSlide.subtitle}
-          </p>
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={() => handleCtaClick(currentSlide)}
-              className="inline-flex items-center gap-2 bg-red-700 hover:bg-red-600 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-md transition cursor-pointer"
-            >
-              <span>{currentSlide.ctaText}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Left Arrow */}
         <button
           type="button"
           onClick={prevSlide}
@@ -143,7 +109,6 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
           <ChevronLeft className="w-5 h-5" />
         </button>
 
-        {/* Right Arrow */}
         <button
           type="button"
           onClick={nextSlide}
@@ -153,8 +118,10 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
           <ChevronRight className="w-5 h-5" />
         </button>
 
-        {/* Bottom Indicator Dots */}
-        <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-2xs px-3 py-1.5 rounded-full">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-2xs px-3 py-1.5 rounded-full"
+        >
           {SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
@@ -162,7 +129,9 @@ export default function HeroCarousel({ categories, onSelectCategory }: HeroCarou
               aria-label={`Slide ${idx + 1}`}
               onClick={() => setActiveIndex(idx)}
               className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                idx === activeIndex ? 'w-7 bg-white' : 'w-2.5 bg-white/50 hover:bg-white/80'
+                idx === activeIndex
+                  ? "w-7 bg-white"
+                  : "w-2.5 bg-white/50 hover:bg-white/80"
               }`}
             />
           ))}

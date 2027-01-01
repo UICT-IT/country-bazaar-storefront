@@ -14,9 +14,18 @@ import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 import type { OdooProduct } from "@/lib/odoo";
 import { categoryToSlug } from "@/lib/category-slug";
+import {
+  calculateLinePromoPricing,
+  extractProductBarcode,
+  matchPromotionForProduct,
+} from "@/lib/promotions";
 
 interface CartItem extends OdooProduct {
   quantity: number;
+  lineTotal: number;
+  effectiveUnitPrice: number;
+  promoBadge: string | null;
+  promoSavings: number;
 }
 
 interface CachedCartDetail {
@@ -25,6 +34,8 @@ interface CachedCartDetail {
   price: number;
   quantity: number;
   unit?: string;
+  barcode?: string | null;
+  sku?: string | null;
 }
 
 interface StoreContextValue {
@@ -36,6 +47,7 @@ interface StoreContextValue {
   cartItems: CartItem[];
   totalCount: number;
   totalAmount: number;
+  totalSavings: number;
   addToCart: (id: number, delta: number) => void;
   clearCart: () => void;
   isCartOpen: boolean;
@@ -84,8 +96,7 @@ function readCartDetailsFromStorage(): CachedCartDetail[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (x) =>
-          x && Number.isFinite(Number(x.id)) && Number(x.quantity) > 0,
+        (x) => x && Number.isFinite(Number(x.id)) && Number(x.quantity) > 0,
       )
       .map((x) => ({
         id: Number(x.id),
@@ -93,6 +104,8 @@ function readCartDetailsFromStorage(): CachedCartDetail[] {
         price: Number(x.price || 0),
         quantity: Number(x.quantity || 0),
         unit: x.unit ? String(x.unit) : "Unit",
+        barcode: x.barcode ? String(x.barcode) : null,
+        sku: x.sku ? String(x.sku) : null,
       }));
   } catch {
     return [];
@@ -135,30 +148,54 @@ export default function StoreProvider({
         const numId = Number(id);
         const qty = Number(quantity);
         const product = products.find((p) => Number(p.id) === numId);
-        if (product) {
-          return { ...product, quantity: qty };
-        }
-
         const cached = detailMap.get(numId);
-        if (cached) {
-          return {
-            id: numId,
-            name: cached.name,
-            price: cached.price,
-            category: "General",
-            categoryIds: [],
-            unit: cached.unit || "Unit",
-            inStock: true,
-            qtyAvailable: qty,
-            imageUrl: `/api/product-image/${numId}`,
-            websiteSequence: 0,
-            quantity: qty,
-          };
-        }
 
-        return null;
-      })
-      .filter((item): item is CartItem => item !== null);
+        const baseProduct: OdooProduct = product
+          ? product
+          : {
+              id: numId,
+              name: cached?.name || `Item #${numId}`,
+              price: cached?.price || 0,
+              category: "General",
+              categoryIds: [],
+              unit: cached?.unit || "Unit",
+              inStock: true,
+              qtyAvailable: qty,
+              imageUrl: `/api/product-image/${numId}`,
+              websiteSequence: 0,
+              barcode: cached?.barcode || undefined,
+            };
+
+        const barcode =
+          extractProductBarcode({
+            name: baseProduct.name,
+            barcode: baseProduct.barcode ?? cached?.barcode,
+            sku: cached?.sku,
+          }) || undefined;
+
+        const rule = matchPromotionForProduct({
+          name: baseProduct.name,
+          barcode,
+          sku: cached?.sku,
+          category: baseProduct.category,
+        });
+
+        const pricing = calculateLinePromoPricing({
+          qty,
+          unitPrice: baseProduct.price,
+          rule,
+        });
+
+        return {
+          ...baseProduct,
+          barcode: barcode ?? baseProduct.barcode,
+          quantity: qty,
+          lineTotal: pricing.lineTotal,
+          effectiveUnitPrice: pricing.effectiveUnitPrice,
+          promoBadge: pricing.appliedRule?.badge ?? null,
+          promoSavings: pricing.savings,
+        };
+      });
   }, [cart, cartDetails, products]);
 
   const totalCount = useMemo(() => {
@@ -169,10 +206,11 @@ export default function StoreProvider({
   }, [cart]);
 
   const totalAmount = useMemo(() => {
-    return cartItems.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0,
-    );
+    return cartItems.reduce((sum, item) => sum + item.lineTotal, 0);
+  }, [cartItems]);
+
+  const totalSavings = useMemo(() => {
+    return cartItems.reduce((sum, item) => sum + item.promoSavings, 0);
   }, [cartItems]);
 
   const writeCartStorage = useCallback(
@@ -207,6 +245,8 @@ export default function StoreProvider({
               price: p.price,
               quantity: qty,
               unit: p.unit,
+              barcode: extractProductBarcode(p) ?? p.barcode ?? null,
+              sku: prev?.sku ?? null,
             });
           } else if (prev) {
             nextDetails.push({ ...prev, quantity: qty });
@@ -280,6 +320,7 @@ export default function StoreProvider({
         cartItems,
         totalCount,
         totalAmount,
+        totalSavings,
         addToCart,
         clearCart,
         isCartOpen,
@@ -346,11 +387,23 @@ export default function StoreProvider({
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-neutral-50 border border-neutral-200"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm text-black truncate">
-                        {item.name}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-semibold text-sm text-black truncate">
+                          {item.name}
+                        </p>
+                        {item.promoBadge && (
+                          <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            {item.promoBadge}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-neutral-500 tabular-nums">
                         R {item.price.toFixed(2)} / {item.unit}
+                        {item.promoSavings > 0 && (
+                          <span className="ml-1.5 font-semibold text-red-600">
+                            (Save R {item.promoSavings.toFixed(2)})
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -373,7 +426,7 @@ export default function StoreProvider({
                       </button>
                     </div>
                     <div className="w-20 text-right font-bold text-sm text-black tabular-nums shrink-0">
-                      R {(item.price * item.quantity).toFixed(2)}
+                      R {item.lineTotal.toFixed(2)}
                     </div>
                   </div>
                 ))
@@ -382,6 +435,12 @@ export default function StoreProvider({
 
             {cartItems.length > 0 && (
               <div className="p-4 border-t border-neutral-200 bg-neutral-50 space-y-3">
+                {totalSavings > 0 && (
+                  <div className="flex items-center justify-between text-xs font-bold text-red-600 tabular-nums">
+                    <span>Promo Savings</span>
+                    <span>- R {totalSavings.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-base font-extrabold text-black">
                   <span>Estimated Total</span>
                   <span className="text-black text-xl tabular-nums">
